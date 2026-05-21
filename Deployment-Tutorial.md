@@ -43,11 +43,11 @@ Install SysWarden using native packages for your distribution.
 
 ```bash
 # 1. Download the package and its associated checksum file
-wget [https://github.com/duggytuxy/syswarden/releases/download/](https://github.com/duggytuxy/syswarden/releases/download/)<version>/syswarden_<version>_all.deb
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/syswarden_<version>_all.deb
 # OR for RHEL/Rocky/AlmaLinux
-wget [https://github.com/duggytuxy/syswarden/releases/download/](https://github.com/duggytuxy/syswarden/releases/download/)<version>/syswarden-<version>-1.noarch.rpm
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/syswarden-<version>-1.noarch.rpm
 
-wget [https://github.com/duggytuxy/syswarden/releases/download/](https://github.com/duggytuxy/syswarden/releases/download/)<version>/SHA256SUMS.txt
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/SHA256SUMS.txt
 
 # 2. Verify Integrity
 sha256sum -c SHA256SUMS.txt --ignore-missing
