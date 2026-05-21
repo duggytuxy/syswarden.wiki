@@ -23,16 +23,16 @@ dnf update -y && dnf install wget curl git -y
 First, clone the repository and assign execution privileges to the scripts:
 
 ```bash
+# Clone the repository and enter the directory (as root)
+cd /usr/local/bin
 git clone https://github.com/duggytuxy/syswarden.git
 cd syswarden || exit
+
+# Make the builder executable and compile the artifact
 chmod +x build.sh
 ./build.sh
-```
 
-Execute the installer matching your OS:
-
-```bash
-# Debian / Ubuntu / RHEL / AlmaLinux
+# Navigate to the distribution folder and execute the installation
 cd dist/ || exit
 ./install-syswarden.sh
 ```
@@ -42,22 +42,28 @@ cd dist/ || exit
 Install SysWarden using native packages for your distribution.
 
 ```bash
-# 1. Download the package and its associated checksum file
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/syswarden_<version>_all.deb
-# OR for RHEL/Rocky/AlmaLinux
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/syswarden-<version>-1.noarch.rpm
+# Download the appropriate package for your distribution and its associated checksum file from the assets below
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.deb
+or
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.rpm
+and
+wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.txt (SHA256SUMS)
 
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/SHA256SUMS.txt
-
-# 2. Verify Integrity
+# Verify Integrity
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
-# 3. For Debian/Ubuntu systems
+# For Debian/Ubuntu systems
 apt-get install -y ./syswarden_<version>_all.deb
+
+## Review or modify the auto-configuration file if needed before execution and install the solution
+nano /opt/syswarden/syswarden-auto.conf
 syswarden /opt/syswarden/syswarden-auto.conf
 
-# 4. For RHEL/AlmaLinux/Rocky systems
+# For RHEL/AlmaLinux/Rocky systems
 dnf install -y ./syswarden-<version>-1.noarch.rpm
+
+## Review or modify the auto-configuration file if needed before execution and install the solution
+nano /opt/syswarden/syswarden-auto.conf
 syswarden /opt/syswarden/syswarden-auto.conf
 ```
 
