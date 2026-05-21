@@ -23,7 +23,7 @@ dnf update -y && dnf install wget curl git -y
 First, clone the repository and assign execution privileges to the scripts:
 
 ```bash
-git clone [https://github.com/duggytuxy/syswarden.git](https://github.com/duggytuxy/syswarden.git)
+git clone https://github.com/duggytuxy/syswarden.git
 cd syswarden || exit
 chmod +x build.sh
 ./build.sh
