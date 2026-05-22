@@ -6,7 +6,7 @@
 > **Deprecation Notice: Alpine Linux** > Alpine Linux support is officially deprecated. Please deploy SysWarden on systems utilizing the `systemd` ecosystem (RHEL, Debian, Ubuntu, etc).
 
 > [!IMPORTANT]
-> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Fedora 43+, CentOS Stream, AlmaLinux 10+ & Rocky Linux 9+*.
+> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+ & Rocky Linux 9+*.
 
 Ensure your system is fully up-to-date and has the essential core utilities installed before deploying SysWarden:
 
