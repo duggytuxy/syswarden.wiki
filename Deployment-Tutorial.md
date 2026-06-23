@@ -3,12 +3,13 @@
 ## System Pre-requisites
 
 > [!WARNING]
-> **Deprecation Notice: Alpine Linux** > Alpine Linux support is officially deprecated. Please deploy SysWarden on systems utilizing the `systemd` ecosystem (RHEL, Debian, Ubuntu, etc).
+> **Deprecation Notice: Alpine Linux & Bash Scripts**  
+> Alpine Linux support and the legacy Bash orchestrator scripts (`install-syswarden.sh`, `syswarden-manager.sh`) are officially deprecated in v2.00.0. SysWarden is now a fully compiled Go ecosystem. Please deploy on systems utilizing the `systemd` ecosystem (RHEL, Debian, Ubuntu, etc).
 
 > [!IMPORTANT]
 > Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+ & Rocky Linux 9+*.
 
-Ensure your system is fully up-to-date and has the essential core utilities installed before deploying SysWarden:
+Ensure your system is fully up-to-date before deploying SysWarden:
 
 ```bash
 # Debian / Ubuntu
@@ -18,75 +19,64 @@ apt update && apt upgrade -y && apt install wget curl git -y
 dnf update -y && dnf install wget curl git -y
 ```
 
-## Standard Installation (Root Required)
+## Package Installation (.deb & .rpm) (Recommended)
 
-First, clone the repository and assign execution privileges to the scripts:
-
-```bash
-# Clone the repository and enter the directory (as root)
-cd /usr/local/bin
-git clone https://github.com/duggytuxy/syswarden.git
-cd syswarden || exit
-
-# Make the builder executable and compile the artifact
-chmod +x build.sh
-./build.sh
-
-# Navigate to the distribution folder and execute the installation
-cd dist/ || exit
-./install-syswarden.sh
-```
-
-## Package Installation (.deb & .rpm)
-
-Install SysWarden using native packages for your distribution.
+Install SysWarden using native packages for your distribution. This method places the `syswarden` Go binary natively in your PATH and sets up all required directories.
 
 ```bash
-# Download the appropriate package for your distribution and its associated checksum file from the assets below
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.deb
-or
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.rpm
-and
-wget https://github.com/duggytuxy/syswarden/releases/download/<version>/*.txt (SHA256SUMS)
+# Download the appropriate package for your distribution and its associated checksum file from the GitHub assets
+wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden_2.00.0_amd64.deb
+# or
+wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden-2.00.0-1.x86_64.rpm
 
-# Verify Integrity
+# Also download the checksum file
+wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/SHA256SUMS.txt
+
+# Verify package integrity
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
 # For Debian/Ubuntu systems
-apt-get install -y ./syswarden_<version>_all.deb
-
-## Review or modify the auto-configuration file if needed before execution and install the solution
-nano /opt/syswarden/syswarden-auto.conf
-syswarden /opt/syswarden/syswarden-auto.conf
+apt-get install -y ./syswarden_2.00.0_amd64.deb
 
 # For RHEL/AlmaLinux/Rocky systems
-dnf install -y ./syswarden-<version>-1.noarch.rpm
+dnf install -y ./syswarden-2.00.0-1.x86_64.rpm
+```
 
-## Review or modify the auto-configuration file if needed before execution and install the solution
-nano /opt/syswarden/syswarden-auto.conf
-syswarden /opt/syswarden/syswarden-auto.conf
+## Source Installation (Go 1.26+ Required)
+
+If you wish to compile SysWarden natively from source, ensure you have Go 1.26+ installed.
+
+```bash
+# Clone the repository
+git clone https://github.com/duggytuxy/syswarden.git
+cd syswarden || exit
+
+# Compile all modules (Core, CLI, TUI) via the PowerShell script
+./build.ps1
+
+# OR compile manually via the Go workspace
+cd src/core/syswarden-cli && go build -o syswarden main.go
+mv syswarden /usr/local/bin/
 ```
 
 ## Enterprise Installation (Default-Deny / SLSA Level 3)
 
-SysWarden releases are cryptographically signed using GitHub Artifact Attestations to guarantee supply chain integrity. For environments compliant with ISO 27001 or NIS2, it is imperative to verify the script's provenance before execution.
+SysWarden releases are cryptographically signed using GitHub Artifact Attestations to guarantee supply chain integrity. For environments compliant with ISO 27001 or NIS2, it is imperative to verify the binary's provenance before execution.
 
 ```bash
 # 1. Download the release bundle
-wget https://github.com/duggytuxy/syswarden/releases/latest/download/syswarden-release.tar.gz
+wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden-release.tar.gz
 
 # 2. Verify the cryptographic attestation using the official GitHub CLI
 gh attestation verify syswarden-release.tar.gz --owner duggytuxy
 
-# 3. If the verification is successful (exit code 0), extract and run
+# 3. If the verification is successful (exit code 0), extract the bundle and deploy
 tar -xzf syswarden-release.tar.gz
-chmod +x install-syswarden.sh
-./install-syswarden.sh
 ```
 
-## Unattended Installation (CI/CD / Ansible)
+## Unattended Installation & Configuration (CI/CD / Ansible)
 
-You can bypass all interactive prompts by providing a configuration file (`syswarden-auto.conf`). This is perfect for fleet management or Terraform cloud-init deployments.
+You can bypass interactive installation prompts by providing a configuration file (`syswarden-auto.conf`). This is perfect for fleet management or Terraform cloud-init deployments.
 
 ```TOML
 # Complete configuration example for syswarden-auto.conf
@@ -121,106 +111,92 @@ SYSWARDEN_WAZUH_ENROLL_PORT="1515"
 SYSWARDEN_SECURE_WIPE_CONF="y"
 ```
 
-Pass the file as an argument during installation:
+Pass the file as an argument to the CLI:
 
 ```bash
-cp syswarden-auto.conf dist/
-cd dist/ || exit
-./install-syswarden.sh syswarden-auto.conf
+syswarden install --config /path/to/syswarden-auto.conf
 ```
 
 ## Enterprise Telemetry Dashboard Access
 
+SysWarden v2.00.0 introduces two distinct Terminal User Interfaces (TUI) for real-time observability of the system daemon (`syswarden-core`) and WAF.
+
 ```bash
-./install-syswarden.sh tui
+# Launch the main interactive terminal dashboard
+syswarden tui
 
-or
-
-syswarden tui (via package .deb or .rpm)
+# Display real-time security alerts and blocked attacks
+syswarden alerts
 ```
 
 ## CLI Orchestration Commands
 
 > [!NOTE]
-> ./install-syswarden.sh <option> or syswarden <option> (via package .deb or .rpm)
+> All actions are now centralized in the single `syswarden` Go binary.
 
 ```bash
-# Forces an immediate refresh of the IPv4 blocklist, GeoIP datasets, and ASN tables.
-./install-syswarden.sh update
+# Refresh Threat Intelligence feeds (IPv4 blocklist, GeoIP, ASN tables)
+syswarden update-feeds
 
-# Opens the real-time terminal interface displaying active drops and Fail2ban dynamic jails.
-./install-syswarden.sh alerts
+# Hot-reload the firewall backend and rules without dropping active connections
+syswarden reload
 
-# Interactively add a trusted IP address to bypass all overarching blocklists.
-./install-syswarden.sh whitelist
+# Add a trusted IP address to bypass all overarching blocklists
+syswarden whitelist <IP>
 
-# Interactively permanently ban a specific malicious IP address across all ports.
-./install-syswarden.sh blocklist
+# Permanently ban a specific malicious IP address across all ports
+syswarden block <IP>
 
-# Instantly generates a new WireGuard client profile and displays the QR code.
-./install-syswarden.sh wireguard-client
+# Remove an IP from the blocklist
+syswarden unblock <IP>
 
-# Dynamically discover active services and reload Fail2ban jails without disruption.
-./install-syswarden.sh fail2ban-jails
+# Remove an IP from the whitelist
+syswarden unwhitelist <IP>
 
-# Forces the injection of hermetic isolation rules into the DOCKER-USER chain.
-./install-syswarden.sh protect-docker
-
-# Fetches the latest SysWarden architecture from GitHub and performs a hot-reload.
-./install-syswarden.sh upgrade
+# Display current high-availability synchronization status
+syswarden ha-sync
 ```
 
-## Day 2 Operations: The Manager CLI
+## Day 2 Operations: Real-time Rules & Exceptions
 
-The `syswarden-manager.sh` script provides strict, state-aware control over your firewall rules without requiring full orchestrator re-runs for simple tasks. It ensures that local files, Netfilter memory, and Fail2ban jails remain perfectly synchronized.
+The `syswarden` binary provides state-aware control over your firewall rules. It strictly synchronizes the local configuration files, the Netfilter/nftables memory, and the Fail2ban jails simultaneously.
 
 ```bash
-# 1. Global XDR Diagnostic (Checks Kernel, Fail2ban, and local files)
-syswarden-manager.sh check <IP>
+# 1. Global Diagnostic (Checks Kernel rules, Fail2ban states, and configurations)
+syswarden check <IP>
 
-# 2. Immediate Kernel Drop (Hot-adds IP to hardware/L3 drop sets)
-syswarden-manager.sh block <IP>
+# 2. Absolute VIP Whitelist (Bypasses all drops at hardware/L3 level)
+syswarden whitelist <IP>
 
-# 3. Surgical Unban (Clears from IPSet, Nftables, and Fail2ban memory)
-syswarden-manager.sh unblock <IP>
+# 3. Add Infrastructure IP addresses to selectively bypass blocklists
+syswarden infra <IP>
 
-# Interactively add Infrastructure IP addresses to bypass all overarching blocklists.
-syswarden-manager.sh whitelist-infra
+# 4. Cloaked SSH Bypass (Allows a specific IP to dynamically bypass the VPN Guillotine/SSH drop)
+syswarden allow-ssh <IP> <PORT>
+syswarden revoke-ssh <IP>
 
-# 4. Absolute VIP Whitelist (Bypasses all drops at Priority -32000 / NIC level)
-syswarden-manager.sh whitelist <IP>
-
-# 5. Cloaked SSH Bypass (Allows a specific IP to bypass the VPN Guillotine)
-syswarden-manager.sh allow-ssh <IP> [PORT]
-syswarden-manager.sh revoke-ssh <IP>
-
-# 6. Review all manual overrides and persistences
-syswarden-manager.sh list
+# 5. List all manual overrides and persistent memory rules
+syswarden list
 ```
 
-## Compliance & Security Audit (`syswarden-audit.sh`)
+## Compliance & Security Audit (`syswarden audit`)
 
-A standalone Purple Team compliance script to verify DevSecOps locks post-installation. The tool features an interactive menu allowing you to run a full scan or selectively audit specific architectural phases:
-
-- Phase 1 & 2: Verifies OS Hardening, Privilege Separation, and Log Routing (Anti-Injection).
-- Phase 3 & 4: Audits the Kernel Shield, Threat Intelligence sets, and Layer 7 Fail2ban Engine.
-- Phase 5 & 6: Checks Telemetry Pipeline stability and validates Default-Deny Remote Access (VPN/SSH).
-- Phase 7 & 8: Exposed Services Mapping (CSPM) and Firewall Idempotency (Anti-Duplication rules).
+A standalone Purple Team compliance subcommand to verify DevSecOps locks post-installation. It automatically runs phases corresponding to OS Hardening, Log Routing, Threat Intelligence, Telemetry, and Default-Deny remote access checks.
 
 ```bash
-./syswarden-audit.sh
+syswarden audit
 ```
 
 > [!NOTE]
-> Results are simultaneously written to `/var/log/syswarden-audit.log` for SIEM ingestion.
+> The audit tool interacts directly with the `syswarden-core` daemon via Unix Domain Sockets to validate idempotency and system integrity without shell-outs.
 
 ## Uninstallation (Scorched Earth)
 
-Securely teardown all iptables drops, Fail2ban jails, UI Dashboards, SQLite databases, Cron jobs, and IP datasets.
+Securely teardown all iptables/nftables drops, Fail2ban jails, UI Dashboards, SQLite databases, Cron jobs, and IP datasets.
 
 > [!CAUTION]
 > This is a true Scorched Earth uninstallation. It actively flushes systemd journals and log files to prevent Ghost IPs from resurrecting during future installations, while explicitly protecting your Wazuh Agents and custom WireGuard configurations.
 
 ```bash
-./install-syswarden.sh uninstall
+syswarden uninstall
 ```
