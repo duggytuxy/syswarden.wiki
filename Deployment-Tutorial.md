@@ -156,17 +156,17 @@ syswarden update-feeds
 # Hot-reload the firewall backend and rules without dropping active connections
 syswarden reload
 
-# Add a trusted IP address to bypass all overarching blocklists
-syswarden whitelist <IP>
+# Add a trusted IP address or Subnet (CIDR) to bypass all overarching blocklists
+syswarden whitelist <IP/CIDR>
 
-# Permanently ban a specific malicious IP address across all ports
-syswarden block <IP>
+# Permanently ban a specific malicious IP or Subnet across all ports
+syswarden block <IP/CIDR>
 
-# Remove an IP from the blocklist
-syswarden unblock <IP>
+# Remove an IP or Subnet from the blocklist
+syswarden unblock <IP/CIDR>
 
-# Remove an IP from the whitelist
-syswarden unwhitelist <IP>
+# Remove an IP or Subnet from the whitelist
+syswarden unwhitelist <IP/CIDR>
 
 # Display current high-availability synchronization status
 syswarden ha-sync
@@ -177,11 +177,11 @@ syswarden ha-sync
 The `syswarden` binary provides state-aware control over your firewall rules. It strictly synchronizes the local configuration files, the Netfilter/nftables memory, and the Fail2ban jails simultaneously.
 
 ```bash
-# 1. Global Diagnostic (Checks Kernel rules, Fail2ban states, and configurations)
+# 1. Global Diagnostic (Checks Kernel rules, states, and configurations)
 syswarden check <IP>
 
 # 2. Absolute VIP Whitelist (Bypasses all drops at hardware/L3 level)
-syswarden whitelist <IP>
+syswarden whitelist <IP/CIDR>
 
 # 3. Add Infrastructure IP addresses to selectively bypass blocklists
 syswarden infra <IP>
