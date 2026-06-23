@@ -205,6 +205,30 @@ syswarden audit
 > [!NOTE]
 > The audit tool interacts directly with the `syswarden-core` daemon via Unix Domain Sockets to validate idempotency and system integrity without shell-outs.
 
+## Native Autocompletion (TAB)
+
+SysWarden CLI is built with `cobra` and natively supports shell auto-completion for `bash`, `zsh`, `fish`, and `powershell`.
+When installing SysWarden via `.deb` or `.rpm` packages, the completion script is automatically generated and placed into `/etc/bash_completion.d/syswarden`.
+
+You can simply type `sudo syswarden ` and press `<TAB>` to see all available commands and flags.
+
+## Replacing Fail2ban (Native L7 Brute-Force Analytics)
+
+Starting with v2.01.0, SysWarden completely replaces Fail2ban. It autonomously tails your application logs (Traefik, Nginx, Apache) in a lightweight asynchronous Goroutine, parsing for HTTP 401/403/404 errors.
+
+To enable it, simply edit your configuration using `syswarden config` and fill in the following variables:
+
+```bash
+# Space-separated list of application access logs to tail
+SYSWARDEN_BRUTEFORCE_LOGS="/var/log/traefik/access.log /var/log/nginx/*.log"
+# Number of authentication failures allowed before ban
+SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
+# Sliding window in seconds for the threshold
+SYSWARDEN_BRUTEFORCE_WINDOW="60"
+```
+
+Once configured, run `syswarden reload` or `syswarden install`. You can safely uninstall Fail2ban (`apt-get purge fail2ban`) as SysWarden natively tracks these attacks in-memory without any OS resource bloat.
+
 ## Uninstallation (Scorched Earth)
 
 Securely teardown all iptables/nftables drops, Fail2ban jails, UI Dashboards, SQLite databases, Cron jobs, and IP datasets.
