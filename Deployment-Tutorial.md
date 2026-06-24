@@ -91,6 +91,15 @@ SYSWARDEN_WG_SUBNET="10.66.66.0/24"
 SYSWARDEN_USE_DOCKER="y"
 SYSWARDEN_HARDENING="n"
 APPLY_CIS_L2_HARDENING="y"
+
+# Layer 2 / Network Interface Filtering
+SYSWARDEN_ENABLE_L2="y"
+SYSWARDEN_MAC_BLACKLIST="00:1A:2B:3C:4D:5E"
+SYSWARDEN_ARP_PROTECT="y"
+
+# Local LAN Mode (Air-Gapped)
+SYSWARDEN_LAN_MODE="n"
+
 SYSWARDEN_LIST_CHOICE="1"
 SYSWARDEN_CUSTOM_URL=""
 SYSWARDEN_ENABLE_GEO="n"
@@ -228,6 +237,31 @@ SYSWARDEN_BRUTEFORCE_WINDOW="60"
 ```
 
 Once configured, run `syswarden reload` or `syswarden install`. You can safely uninstall Fail2ban (`apt-get purge fail2ban`) as SysWarden natively tracks these attacks in-memory without any OS resource bloat.
+
+## Layer 2 Protection (MAC Blacklisting & Anti-ARP Flooding)
+
+Starting with v2.01.11, SysWarden offers robust OSI Layer 2 protection to secure virtual instances (Docker, Proxmox) and physical LAN environments. This natively operates via `nftables` using the `netdev` and `arp` families.
+
+```bash
+# Enable OSI Layer 2 MAC Drop (Ingress Hook)
+SYSWARDEN_ENABLE_L2="y"
+
+# Space-separated list of infected/malicious MAC Addresses to silently drop hardware-wide
+SYSWARDEN_MAC_BLACKLIST="00:11:22:33:44:55 AA:BB:CC:DD:EE:FF"
+
+# Activate strict ARP Flooding protection (Limits ARP requests to 10/second to prevent network poisoning without breaking HA/VRRP)
+SYSWARDEN_ARP_PROTECT="y"
+```
+
+## Local LAN Mode (Air-Gapped / Zero-Trust)
+
+If SysWarden is installed on a strictly internal, non-exposed server (e.g., inside a private VLAN without NAT Port-Forwarding), you can explicitly enable LAN Mode.
+
+```bash
+SYSWARDEN_LAN_MODE="y"
+```
+
+When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Application Brute-force monitoring (L7), MAC/ARP protections (L2), and processing your Custom IP Lists.
 
 ## Uninstallation (Scorched Earth)
 
