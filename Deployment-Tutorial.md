@@ -259,9 +259,13 @@ If SysWarden is installed on a strictly internal, non-exposed server (e.g., insi
 
 ```bash
 SYSWARDEN_LAN_MODE="y"
+
+# If you have a custom blocklist hosted internally:
+SYSWARDEN_LIST_CHOICE="3"
+SYSWARDEN_CUSTOM_URL="https://your-internal-server.local/custom_blocklist.txt"
 ```
 
-When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Application Brute-force monitoring (L7), MAC/ARP protections (L2), and processing your Custom IP Lists.
+When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Application Brute-force monitoring (L7), MAC/ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` above).
 
 ## Uninstallation (Scorched Earth)
 
