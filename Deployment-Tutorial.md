@@ -103,9 +103,16 @@ SYSWARDEN_LAN_MODE="n"
 SYSWARDEN_LIST_CHOICE="1"
 SYSWARDEN_CUSTOM_URL=""
 SYSWARDEN_ENABLE_GEO="n"
+# Classic mode: block these countries
 SYSWARDEN_GEO_CODES="ru cn kp ir"
+# Zero-Trust Strict ALLOW: if populated (e.g. "FR DE"), all other countries are blocked
+SYSWARDEN_GEO_ALLOWED=""
+
 SYSWARDEN_ENABLE_ASN="y"
+# Classic mode: block these ASNs
 SYSWARDEN_ASN_LIST="AS30823 AS210644"
+# Zero-Trust Strict ALLOW: if populated (e.g. "AS1234"), all other ASNs are blocked
+SYSWARDEN_ASN_ALLOWED=""
 SYSWARDEN_USE_SPAMHAUS="y"
 SYSWARDEN_ENABLE_ABUSE="y"
 SYSWARDEN_ABUSE_API_KEY="your_80_char_api_key_here"
