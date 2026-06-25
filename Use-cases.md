@@ -159,8 +159,8 @@ SYSWARDEN_SSH_PORT=""
 # Rapidly ban bruteforcers
 SYSWARDEN_BRUTEFORCE_THRESHOLD="4"
 
-# Let WAAP Auto-Discovery monitor GitLab's internal Nginx logs
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
+# Explicitly monitor GitLab's custom embedded Nginx logs
+SYSWARDEN_BRUTEFORCE_LOGS="/var/log/gitlab/nginx/gitlab_access.log"
 ```
 
 ---
@@ -176,6 +176,9 @@ Following a rigorous Risk Analysis verifying that no legitimate third-party API 
 SYSWARDEN_ENABLE_ASN="y"
 # Block DigitalOcean, OVH, AWS, Azure, and Google Cloud ASNs
 SYSWARDEN_ASN_LIST="AS14061 AS16276 AS16509 AS8075 AS15169"
+
+# Explicitly monitor the ERP's custom application logs for L7 exploits
+SYSWARDEN_BRUTEFORCE_LOGS="/var/log/odoo/odoo-server.log /var/log/nginx/access.log"
 ```
 
 **Execution & Best Practices:**
