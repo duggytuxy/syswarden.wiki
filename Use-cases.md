@@ -2,6 +2,10 @@
 
 This document illustrates 15 critical enterprise deployment scenarios (Use Cases), highlighting how to configure and leverage SysWarden's military-grade capabilities (HIDS/WAAP/L2-L7) via the `syswarden config` command.
 
+> [!WARNING]
+> **Disclaimer: Environment-Specific Adaptation**  
+> The IP addresses, CIDR blocks, ASNs, GeoIP country codes, and application log paths provided in these use cases are **illustrative examples**. They must be rigorously adapted and tailored to reflect the exact topology, architecture, and requirements of your specific enterprise environment. Never blindly copy-paste values into a production environment without validating them against your infrastructure map.
+
 > [!CAUTION]
 > **Risk Analysis & Business Impact Assessment (BIA)**  
 > Aggressive OSI Layer 3 filtering—specifically GeoIP (`SYSWARDEN_ENABLE_GEO`) and ASN Blocking (`SYSWARDEN_ENABLE_ASN`)—are powerful Zero-Trust measures. However, in an enterprise environment, they **must** be preceded by a formal Risk Analysis. Blocking entire countries or cloud providers (e.g., AWS, Azure) without prior traffic study can lead to critical denial of service for legitimate partners, API integrations, or remote employees. Always map your business workflows before enforcing wide-scale L3 drops.
