@@ -221,7 +221,7 @@ When installing SysWarden via `.deb` or `.rpm` packages, the completion script i
 
 You can simply type `sudo syswarden ` and press `<TAB>` to see all available commands and flags.
 
-## Replacing Fail2ban (Native L7 Brute-Force Analytics)
+## Replacing Fail2ban (Native WAAP L7 Engine)
 
 Starting with v2.01.0, SysWarden completely replaces Fail2ban. It autonomously tails your application logs (Traefik, Nginx, Apache) in a lightweight asynchronous Goroutine, parsing for HTTP 401/403/404 errors.
 
@@ -265,7 +265,7 @@ SYSWARDEN_LIST_CHOICE="3"
 SYSWARDEN_CUSTOM_URL="https://your-internal-server.local/custom_blocklist.txt"
 ```
 
-When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Application Brute-force monitoring (L7), MAC/ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` above).
+When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), MAC/ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` above).
 
 ## Uninstallation (Scorched Earth)
 
