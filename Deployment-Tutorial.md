@@ -42,7 +42,7 @@ apt-get install -y ./syswarden_2.00.0_amd64.deb
 dnf install -y ./syswarden-2.00.0-1.x86_64.rpm
 
 # Review and tailor the embedded configuration to your infrastructure
-sudo syswarden config
+syswarden config
 
 # The interactive wizard (or syswarden-auto.conf) allows configuring advanced parameters, for example:
 # - SYSWARDEN_ENABLE_L2="y" (Enable OSI Layer 2 MAC Drop)
