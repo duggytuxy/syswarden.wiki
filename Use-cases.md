@@ -330,17 +330,17 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="50"
 
 ---
 
-## Part 4: Zero-Trust Governance & Sovereign Whitelisting (Default-Deny)
+## Part 4: Zero-Trust Governance & Independent Whitelisting (Default-Deny)
 
 > [!CAUTION]
 > **Governance & Compliance Prerequisite**  
 > Implementing a Zero-Trust Strict ALLOW policy (Default-Deny) is a radical architectural shift. A formal Risk Analysis and Business Impact Assessment (BIA) approved by the CISO/Governance Board is mandatory. By explicitly defining `SYSWARDEN_GEO_ALLOWED` or `SYSWARDEN_ASN_ALLOWED`, the firewall universally drops all other global traffic at the hardware layer. Ensure all third-party dependencies, API callbacks (e.g., Stripe, PayPal), and monitoring probes (e.g., Datadog, UptimeRobot) are securely mapped and whitelisted beforehand.
 
-### 16. Sovereign National Infrastructure (Strict GeoIP Allow)
+### 16. Independent National Infrastructure (Strict GeoIP Allow)
 **Context:** You operate a strictly domestic governmental portal or regional utility service. Compliance (e.g., NIS2, ISO 27001) and risk analysis mandate that the service must be entirely invisible and inaccessible to foreign IP space to mitigate state-sponsored DDoS and targeted APT reconnaissance.
 
 **SysWarden Approach:**
-Enforce absolute Zero-Trust Geo-Fencing. By populating the `SYSWARDEN_GEO_ALLOWED` variable, SysWarden drops the entire world at Layer 3 with O(1) latency, permitting only traffic originating from the authorized domestic sovereign territories.
+Enforce absolute Zero-Trust Geo-Fencing. By populating the `SYSWARDEN_GEO_ALLOWED` variable, SysWarden drops the entire world at Layer 3 with O(1) latency, permitting only traffic originating from the authorized domestic territories.
 
 **Configuration (`syswarden config`):**
 ```bash
@@ -368,11 +368,11 @@ SYSWARDEN_ASN_ALLOWED="AS1234 AS5678 AS91011"
 
 ---
 
-### 18. Hybrid Sovereignty with L7 Enforcement (GeoIP Allow + WAAP Override)
+### 18. Hybrid Independence with L7 Enforcement (GeoIP Allow + WAAP Override)
 **Context:** A regional European bank requires web traffic to be restricted strictly to EU member states (L3 Governance). However, the CISO risk assessment identifies that domestic compromised botnets (e.g., infected IoT devices within the allowed countries) could still launch SQL Injections or Brute-Force attacks against the banking portal.
 
 **SysWarden Approach:**
-SysWarden establishes the baseline perimeter by dropping all non-EU traffic via hardware Nftables (Zero-Trust L3). Simultaneously, the autonomous WAAP Engine (L7) actively monitors the allowed domestic traffic. If a whitelisted domestic IP attempts an exploit, the WAAP retains absolute sovereignty: it intercepts the malicious payload, instantly overrides the whitelist via the `banned_ips` set, and reports the breach to the SIEM.
+SysWarden establishes the baseline perimeter by dropping all non-EU traffic via hardware Nftables (Zero-Trust L3). Simultaneously, the autonomous WAAP Engine (L7) actively monitors the allowed domestic traffic. If a whitelisted domestic IP attempts an exploit, the WAAP retains absolute independence: it intercepts the malicious payload, instantly overrides the whitelist via the `banned_ips` set, and reports the breach to the SIEM.
 
 **Configuration (`syswarden config`):**
 ```bash
