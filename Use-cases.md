@@ -8,7 +8,7 @@ This document illustrates 15 critical enterprise deployment scenarios (Use Cases
 
 > [!CAUTION]
 > **Risk Analysis & Business Impact Assessment (BIA)**  
-> Aggressive OSI Layer 3 filtering—specifically GeoIP (`SYSWARDEN_ENABLE_GEO`) and ASN Blocking (`SYSWARDEN_ENABLE_ASN`) are powerful Zero-Trust measures. However, in an enterprise environment, they **must** be preceded by a formal Risk Analysis. Blocking entire countries or cloud providers (e.g., AWS, Azure) without prior traffic study can lead to critical denial of service for legitimate partners, API integrations, or remote employees. Always map your business workflows before enforcing wide-scale L3 drops.
+> Aggressive OSI Layer 3 filtering specifically GeoIP (`SYSWARDEN_ENABLE_GEO`) and ASN Blocking (`SYSWARDEN_ENABLE_ASN`) are powerful Zero-Trust measures. However, in an enterprise environment, they **must** be preceded by a formal Risk Analysis. Blocking entire countries or cloud providers (e.g., AWS, Azure) without prior traffic study can lead to critical denial of service for legitimate partners, API integrations, or remote employees. Always map your business workflows before enforcing wide-scale L3 drops.
 
 ---
 
