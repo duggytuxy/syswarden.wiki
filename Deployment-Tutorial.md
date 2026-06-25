@@ -239,9 +239,10 @@ SYSWARDEN_BRUTEFORCE_WINDOW="60"
 Once configured, run `syswarden reload` or `syswarden install`. You can safely uninstall Fail2ban (`apt-get purge fail2ban`) as SysWarden natively tracks these attacks in-memory without any OS resource bloat.
 
 > [!TIP]
-> **Pro Tip (Zero-Config WAAP)**: 
-> If `SYSWARDEN_BRUTEFORCE_LOGS` is left empty (`""`), the WAAP (L7) engine sleeps completely (0% CPU usage). The moment you specify a log path, the WAAP activates.
-> You can seamlessly monitor multiple services on the same node by separating paths with a **space** (e.g. `/path/to/nginx.log /path/to/apache.log`), or use the **wildcard `*`** to monitor entire directories at once (e.g. `/var/log/nginx/*.log`).
+> **Pro Tip (Zero-Config WAAP Auto-Discovery)**: 
+> By default, `SYSWARDEN_BRUTEFORCE_LOGS` is set to `"auto"`. SysWarden will intelligently scan your server and automatically monitor Nginx, Apache, Caddy, Traefik, or Lighttpd logs if they exist.
+> If you prefer manual configuration, you can specify exact paths separated by a **space** (e.g. `/path/to/nginx.log /path/to/apache.log`), or use the **wildcard `*`** (e.g. `/var/log/nginx/*.log`).
+> If left empty (`""`), the WAAP (L7) engine sleeps completely (0% CPU usage).
 
 ## Layer 2 Protection (MAC Blacklisting & Anti-ARP Flooding)
 
