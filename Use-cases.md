@@ -389,3 +389,60 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="3"
 syswarden audit
 ```
 
+---
+
+## Part 3: FreeBSD 14+ Enterprise Cyber Defense Architectures
+
+### 19. Securing Jails with Native PF (Packet Filter) Routing
+**Context:** Your enterprise leverages FreeBSD 14+ Jails for high-density microservices. Unlike Linux Docker, Jails natively share or securely virtualize the network stack (VNET). You need to ensure that hostile IPs are dropped at the host level before reaching the exposed microservices running inside the Jails.
+
+**SysWarden Approach:**
+SysWarden natively hooks into the FreeBSD `pf` (Packet Filter) engine. By defining dynamic `<syswarden_blacklist>` and `<banned_ips>` tables, SysWarden blocks threats at the host OS perimeter (L3), shielding all downstream Jails without requiring complex NAT bridging or manual rule replication within each Jail.
+
+**Configuration (`syswarden config`):**
+```bash
+# Global Threat Intel blocking for FreeBSD
+SYSWARDEN_LIST_CHOICE="1"
+SYSWARDEN_ENABLE_GEO="y"
+SYSWARDEN_GEO_CODES="ru cn kp"
+
+# The WAAP automatically protects exposed Jail ports (e.g., Nginx running in a Jail)
+SYSWARDEN_BRUTEFORCE_LOGS="/var/log/nginx-jail/access.log"
+SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
+```
+
+---
+
+### 20. FreeBSD ZFS Storage Appliance Ransomware Shield
+**Context:** A critical TrueNAS/FreeBSD storage appliance utilizing ZFS is accessible over the internal network. You need to defend the administration interface (HTTPS) and SSH access against brute-force attacks and lateral movement from potentially compromised internal segments.
+
+**SysWarden Approach:**
+By deploying SysWarden locally on the FreeBSD storage node, the Go engine continuously tails the authentication logs (`/var/log/auth.log`). Any brute-force attempts on SSH are intercepted, and the attacking IP is instantly pushed into the PF `<banned_ips>` table, effectively isolating the storage appliance from the infected subnet.
+
+**Configuration (`syswarden config`):**
+```bash
+# Optimized for isolated storage arrays (no external OSINT downloads)
+SYSWARDEN_LAN_MODE="y"
+
+# Explicit FreeBSD SSH Port protection
+SYSWARDEN_SSH_PORT="22"
+SYSWARDEN_BRUTEFORCE_LOGS="auto"
+```
+
+---
+
+### 21. High-Speed BGP Router Defense (FreeBSD & FRR)
+**Context:** A FreeBSD 14+ server acts as an edge router running FRRouting (FRR) using BGP. It is subjected to constant BGP hijacking attempts, SYN floods on exposed management ports, and scanning from malicious ASNs.
+
+**SysWarden Approach:**
+SysWarden directly orchestrates `pf` to enforce strict ASN blocking at the edge. The integration creates a hardware-level drop for any packets originating from blacklisted ASNs or known malicious IPs (Data-Shield) before they consume FRR routing resources. The Go engine applies these millions of CIDRs cleanly into PF tables.
+
+**Configuration (`syswarden config`):**
+```bash
+# Drop hostile ASNs (e.g., known bulletproof hosters) at the edge router
+SYSWARDEN_ENABLE_ASN="y"
+SYSWARDEN_ASN_LIST="AS12345 AS98765"
+
+# Sync global blocklists into PF tables
+SYSWARDEN_LIST_CHOICE="1"
+```
