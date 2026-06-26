@@ -7,11 +7,14 @@
 > Alpine Linux support and the legacy Bash orchestrator scripts (`install-syswarden.sh`, `syswarden-manager.sh`) are officially deprecated in v2.00.0. SysWarden is now a fully compiled Go ecosystem. Please deploy on systems utilizing the `systemd` ecosystem (RHEL, Debian, Ubuntu, etc).
 
 > [!IMPORTANT]
-> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+ & Rocky Linux 9+*.
+> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+, Rocky Linux 9+ & FreeBSD 14+*.
 
 Ensure your system is fully up-to-date before deploying SysWarden:
 
 ```bash
+# FreeBSD 14+
+pkg update && pkg install -y wget curl git
+
 # Debian / Ubuntu
 apt update && apt upgrade -y && apt install wget curl git -y
 
@@ -25,21 +28,26 @@ Install SysWarden using native packages for your distribution. This method place
 
 ```bash
 # Download the appropriate package for your distribution and its associated checksum file from the GitHub assets
-wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden_2.00.0_amd64.deb
+wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden_3.00.0_amd64.deb
 # or
-wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden-2.00.0-1.x86_64.rpm
+wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0-1.x86_64.rpm
+# or
+wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0-FreeBSD-amd64.pkg
 
 # Also download the checksum file
-wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/SHA256SUMS.txt
+wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/SHA256SUMS.txt
 
 # Verify package integrity
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
 # For Debian/Ubuntu systems
-apt-get install -y ./syswarden_2.00.0_amd64.deb
+apt-get install -y ./syswarden_3.00.0_amd64.deb
 
 # For RHEL/AlmaLinux/Rocky systems
-dnf install -y ./syswarden-2.00.0-1.x86_64.rpm
+dnf install -y ./syswarden-3.00.0-1.x86_64.rpm
+
+# For FreeBSD 14+ systems
+pkg add ./syswarden-3.00.0-FreeBSD-amd64.pkg
 ```
 
 ## Source Installation (Go 1.26+ Required)
