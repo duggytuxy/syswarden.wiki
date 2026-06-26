@@ -48,6 +48,15 @@ dnf install -y ./syswarden-3.00.0-1.x86_64.rpm
 
 # For FreeBSD 14+ systems
 pkg add ./syswarden-3.00.0.txz
+
+# For all OS please launch the manual before the configuration
+syswarden manual
+
+# Change the settings based on your instructions and the level of protection (security) 
+syswarden config
+
+# And launch the installation
+syswarden install 
 ```
 
 ## Source Installation (Go 1.26+ Required)
