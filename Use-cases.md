@@ -51,7 +51,7 @@ syswarden tui
 **Context:** You are securing a strictly internal PostgreSQL database server (LAN). It has no internet access (Air-Gapped). You fear lateral movement or Man-in-the-Middle (ARP Spoofing) attacks if another machine on the local network is compromised.
 
 **SysWarden Approach:**
-Enable LAN mode (to save RAM by disabling external OSINT downloads) and strictly lock down the Data Link Layer (L2) via MAC address filtering and ARP protection.
+Enable LAN mode (to save RAM by disabling external OSINT downloads) and strictly lock down the Data Link Layer (L2) via ARP protection.
 
 **Configuration (`syswarden config`):**
 ```bash
@@ -63,8 +63,6 @@ SYSWARDEN_ENABLE_L2="y"
 # Enable strict ARP request limiting (hardcoded at 10/sec) to prevent ARP Spoofing
 SYSWARDEN_ARP_PROTECT="y"
 
-# Permanently ban a compromised MAC address at the hardware level
-SYSWARDEN_MAC_BLACKLIST="00:11:22:33:44:55"
 ```
 
 > [!IMPORTANT]
