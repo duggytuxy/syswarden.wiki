@@ -32,7 +32,7 @@ wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden_
 # or
 wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0-1.x86_64.rpm
 # or
-wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0-FreeBSD-amd64.pkg
+wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0.txz
 
 # Also download the checksum file
 wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/SHA256SUMS.txt
@@ -47,7 +47,7 @@ apt-get install -y ./syswarden_3.00.0_amd64.deb
 dnf install -y ./syswarden-3.00.0-1.x86_64.rpm
 
 # For FreeBSD 14+ systems
-pkg add ./syswarden-3.00.0-FreeBSD-amd64.pkg
+pkg add ./syswarden-3.00.0.txz
 ```
 
 ## Source Installation (Go 1.26+ Required)
