@@ -19,7 +19,7 @@ apt update && apt upgrade -y && apt install wget curl git -y
 dnf update -y && dnf install wget curl git -y
 ```
 
-## Package Installation (.deb & .rpm) (Recommended) (sudo / root)
+## Package Installation (.deb & .rpm) (Recommended)
 
 Install SysWarden using native packages for your distribution. This method places the `syswarden` Go binary natively in your PATH and sets up all required directories.
 
@@ -40,19 +40,6 @@ apt-get install -y ./syswarden_2.00.0_amd64.deb
 
 # For RHEL/AlmaLinux/Rocky systems
 dnf install -y ./syswarden-2.00.0-1.x86_64.rpm
-
-# Review and tailor the embedded configuration to your infrastructure
-syswarden config
-
-# The interactive wizard (or syswarden-auto.conf) allows configuring advanced parameters, for example:
-# - SYSWARDEN_ENABLE_L2="y" (Enable OSI Layer 2 MAC Drop)
-# - SYSWARDEN_MAC_BLACKLIST="00:1A:2B:3C:4D:5E" (Blacklist specific infected hardwares)
-# - SYSWARDEN_ARP_PROTECT="y" (Enable 10req/sec ARP Flood limits)
-# - SYSWARDEN_LAN_MODE="y" (Enable Local LAN Mode to save RAM by skipping global OSINT downloads)
-# - SYSWARDEN_BRUTEFORCE_LOGS="/var/log/traefik/access.log" (Enable L7 WAF log parsing), etc.
-
-# Execute the Go Orchestrator to apply policies instantly
-syswarden install 
 ```
 
 ## Source Installation (Go 1.26+ Required)
@@ -245,7 +232,7 @@ You can simply type `sudo syswarden ` and press `<TAB>` to see all available com
 
 Starting with v2.01.0, SysWarden completely replaces Fail2ban. It autonomously tails your application logs (Traefik, Nginx, Apache) in a lightweight asynchronous Goroutine, parsing for HTTP 401/403/404 errors.
 
-To enable it, simply edit your configuration using `syswarden config` and fill in the following variables:
+To enable it, we strongly recommend reading the `syswarden manual` to master the architecture, then simply edit your configuration using `syswarden config` and fill in the following variables:
 
 ```bash
 # Space-separated list of application access logs to tail
