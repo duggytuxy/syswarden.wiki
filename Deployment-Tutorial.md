@@ -37,7 +37,7 @@ wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/sysward
 # For RHEL/AlmaLinux/Rocky (x86_64)
 wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-1.x86_64.rpm
 # For FreeBSD 14+ (amd64)
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-FreeBSD-amd64.txz
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}.txz
 
 # Also download the checksum file
 wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/SHA256SUMS.txt
@@ -53,7 +53,7 @@ apt-get install -y ./syswarden_${V_NUM}_amd64.deb
 dnf install -y ./syswarden-${V_NUM}-1.x86_64.rpm
 
 # For FreeBSD 14+ systems
-pkg add ./syswarden-${V_NUM}-FreeBSD-amd64.txz
+pkg add ./syswarden-${V_NUM}.txz
 ```
 
 ## Source Installation (Go 1.26+ Required)
