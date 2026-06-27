@@ -27,36 +27,33 @@ dnf update -y && dnf install wget curl git -y
 Install SysWarden using native packages for your distribution. This method places the `syswarden` Go binary natively in your PATH and sets up all required directories.
 
 ```bash
-# Download the appropriate package for your distribution and its associated checksum file from the GitHub assets
-wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden_3.00.0_amd64.deb
-# or
-wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0-1.x86_64.rpm
-# or
-wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/syswarden-3.00.0.txz
+# 1. Fetch the latest release version automatically
+VERSION=$(curl -s https://api.github.com/repos/duggytuxy/syswarden/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
+V_NUM=${VERSION#v}
+
+# 2. Download the appropriate package for your distribution and its associated checksum file from the GitHub assets
+# For Debian/Ubuntu (amd64)
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_amd64.deb
+# For RHEL/AlmaLinux/Rocky (x86_64)
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-1.x86_64.rpm
+# For FreeBSD 14+ (amd64)
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-FreeBSD-amd64.txz
 
 # Also download the checksum file
-wget https://github.com/duggytuxy/syswarden/releases/download/v3.00.0/SHA256SUMS.txt
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/SHA256SUMS.txt
 
-# Verify package integrity
+# 3. Verify package integrity
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
+# 4. Install the package
 # For Debian/Ubuntu systems
-apt-get install -y ./syswarden_3.00.0_amd64.deb
+apt-get install -y ./syswarden_${V_NUM}_amd64.deb
 
 # For RHEL/AlmaLinux/Rocky systems
-dnf install -y ./syswarden-3.00.0-1.x86_64.rpm
+dnf install -y ./syswarden-${V_NUM}-1.x86_64.rpm
 
 # For FreeBSD 14+ systems
-pkg add ./syswarden-3.00.0.txz
-
-# For all OS please launch the manual before the configuration
-syswarden manual
-
-# Change the settings based on your instructions and the level of protection (security) 
-syswarden config
-
-# And launch the installation
-syswarden install 
+pkg add ./syswarden-${V_NUM}-FreeBSD-amd64.txz
 ```
 
 ## Source Installation (Go 1.26+ Required)
