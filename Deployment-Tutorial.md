@@ -78,13 +78,16 @@ mv syswarden /usr/local/bin/
 SysWarden releases are cryptographically signed using GitHub Artifact Attestations to guarantee supply chain integrity. For environments compliant with ISO 27001 or NIS2, it is imperative to verify the binary's provenance before execution.
 
 ```bash
-# 1. Download the release bundle
-wget https://github.com/duggytuxy/syswarden/releases/download/v2.00.0/syswarden-release.tar.gz
+# 1. Fetch the latest release version automatically
+VERSION=$(curl -s https://api.github.com/repos/duggytuxy/syswarden/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
 
-# 2. Verify the cryptographic attestation using the official GitHub CLI
+# 2. Download the release bundle
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-release.tar.gz
+
+# 3. Verify the cryptographic attestation using the official GitHub CLI
 gh attestation verify syswarden-release.tar.gz --owner duggytuxy
 
-# 3. If the verification is successful (exit code 0), extract the bundle and deploy
+# 4. If the verification is successful (exit code 0), extract the bundle and deploy
 tar -xzf syswarden-release.tar.gz
 ```
 
