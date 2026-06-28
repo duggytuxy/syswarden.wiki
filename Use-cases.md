@@ -465,7 +465,7 @@ SYSWARDEN_WHITELIST_IPS="10.0.50.0/24"
 
 # Enable webhooks for silent alerting
 SYSWARDEN_ENABLE_WEBHOOK="y"
-SYSWARDEN_WEBHOOK_URL_SLACK="https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+SYSWARDEN_WEBHOOK_URL_SLACK="https://hooks.slack.com/services/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID/YOUR_SECRET_TOKEN"
 
 # Configure Honeyports to trap lateral movement scanners
 SYSWARDEN_HONEYPORTS="6379, 3306, 27017, 5432"
