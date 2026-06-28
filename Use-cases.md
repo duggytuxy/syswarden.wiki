@@ -446,3 +446,52 @@ SYSWARDEN_ASN_LIST="AS12345 AS98765"
 # Sync global blocklists into PF tables
 SYSWARDEN_LIST_CHOICE="1"
 ```
+
+---
+
+## Part 4: Insider Threat & Honeyports (Zero-Trust)
+
+### 22. Silently Tracking Compromised Administrators (Shadow Mode)
+**Context:** An internal infrastructure administrator's machine has been compromised by malware or a malicious insider. The attacker is attempting to scan the internal network, perform brute-force attacks, or exploit web vulnerabilities (L7). Because the administrator's IP is globally whitelisted (`SYSWARDEN_WHITELIST_IPS`) to prevent accidental service lockouts, traditional IDS/IPS systems might ignore or bypass their traffic.
+
+**SysWarden Approach:**
+SysWarden's native **Shadow Mode** actively monitors whitelisted IPs. Instead of enforcing a ban that would disrupt legitimate operations, any malicious L7 WAAP triggers or L3 Honeyport hits originating from the whitelisted IP will silently generate a `SHADOW-ALERT`. 
+
+**Configuration (`syswarden config`):**
+```bash
+# Whitelist the administrator subnet
+SYSWARDEN_WHITELIST_INFRA="y"
+SYSWARDEN_WHITELIST_IPS="10.0.50.0/24"
+
+# Enable webhooks for silent alerting
+SYSWARDEN_ENABLE_WEBHOOK="y"
+SYSWARDEN_WEBHOOK_URL_SLACK="https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX"
+
+# Configure Honeyports to trap lateral movement scanners
+SYSWARDEN_HONEYPORTS="6379, 3306, 27017, 5432"
+```
+
+**Execution & Best Practices:**
+```bash
+# The SOC monitors the live feed for ORANGE alerts
+syswarden alerts
+```
+> [!TIP]
+> The SOC immediately receives a Slack/Discord notification explicitly tagged `[SOC-ALERT] INSIDER THREAT DETECTED` and can isolate the compromised administrator's machine out-of-band without dropping critical production connections.
+
+---
+
+### 23. Decoy Database Traps (L3 Kernel Lures)
+**Context:** You want to proactively catch unauthorized internal lateral movement targeting typical database infrastructure. 
+
+**SysWarden Approach:**
+Deploy **Honeyports** directly at the kernel perimeter (Nftables/PF) on a standard application node. By exposing fake database ports, any internal scanner (e.g., Nmap) or automated ransomware worm that touches these ports is instantly trapped.
+
+**Configuration (`syswarden config`):**
+```bash
+# Expose decoy ports for Redis, MySQL, MongoDB, and PostgreSQL
+SYSWARDEN_HONEYPORTS="6379, 3306, 27017, 5432"
+```
+
+> [!IMPORTANT]
+> If a non-whitelisted internal IP connects to these ports, they are **instantly and permanently banned** at OSI Layer 3. If a whitelisted IP connects, it triggers a **Shadow Alert**. External IPs scanning the internet are caught identically and dropped before reaching the application layer.
