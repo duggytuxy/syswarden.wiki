@@ -115,6 +115,8 @@ SYSWARDEN_ARP_PROTECT="y"
 
 # Local LAN Mode (Air-Gapped)
 SYSWARDEN_LAN_MODE="n"
+# Honeyports (Insider Threat L3 Lures)
+SYSWARDEN_HONEYPORTS="6379, 3306"
 
 SYSWARDEN_LIST_CHOICE="1"
 SYSWARDEN_CUSTOM_URL=""
@@ -292,6 +294,24 @@ SYSWARDEN_CUSTOM_URL="https://your-internal-server.local/custom_blocklist.txt"
 ```
 
 When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` above).
+
+## Insider Threat Detection (Shadow Mode & Honeyports)
+
+Starting with v3.20.0, SysWarden introduces **Shadow Mode** and **Honeyports** for zero-trust internal network defense.
+
+**1. Shadow Mode**
+When a whitelisted infrastructure IP or an administrator triggers a WAAP (L7) rule or hits a Honeyport (e.g., trying an RCE or brute-force), SysWarden intelligently prevents locking them out. Instead of an `L3 DROP`, it triggers a `SHADOW-ALERT`. 
+- **Effect**: Service continues without interruption.
+- **Observability**: SOC immediately receives a highly visible notification (Slack, Discord, Teams) and the alert flashes **ORANGE** in `syswarden tui`.
+
+**2. Honeyports (L3 Lures)**
+Deploy fake, non-existent ports directly in the kernel firewall to trap internal scanners. 
+
+```bash
+# Comma-separated list of decoy ports to trap attackers
+SYSWARDEN_HONEYPORTS="6379, 27017, 3306"
+```
+Any external connection to these ports instantly results in an IP ban. Internal whitelisted IPs trigger a Shadow Alert.
 
 ## Uninstallation (Scorched Earth)
 
