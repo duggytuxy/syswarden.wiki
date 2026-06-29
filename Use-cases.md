@@ -206,7 +206,7 @@ syswarden whitelist 10.200.0.0/16
 ---
 
 ### 9. Kubernetes Ingress Nodes (Host-Level Defense)
-**Context:** You are running a Kubernetes cluster. You want to drop massive botnets and vulnerability scanners at the Host OS level before the traffic even reaches the K8s Ingress Controller (which consumes excessive memory under heavy load).
+**Context:** You are running a Kubernetes cluster (e.g. AWS Graviton/ARM64 or standard x86_64). You want to drop massive botnets and vulnerability scanners at the Host OS level before the traffic even reaches the K8s Ingress Controller (which consumes excessive memory under heavy load).
 
 **SysWarden Approach:**
 Deploy SysWarden on the bare-metal worker nodes running the Ingress. SysWarden acts as a hyper-efficient kernel proxy shield.
