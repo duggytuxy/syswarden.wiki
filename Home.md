@@ -15,7 +15,7 @@ It features a **Zero-Trust Strict ALLOW Mode**, empowering CISOs to globally loc
 > If you are new to SysWarden or looking to deploy it across your server infrastructure, please follow our comprehensive, step-by-step installation guide.
 
 - [**Deployment Tutorial**](https://github.com/duggytuxy/syswarden/wiki/Deployment-Tutorial)  
-  Learn how to flawlessly install SysWarden via native `.deb`/`.rpm`/`.txz`/`.apk` packages (for Linux and FreeBSD 14+), secure your Host OS with CIS benchmarks, master the architecture with `syswarden manual`, configure the engine via `syswarden config`, and deploy the automated Threat Intelligence feeds natively without legacy bash dependencies.
+  Learn how to flawlessly install SysWarden via native `.deb`/`.rpm`/`.txz`/`.apk` packages (for Linux and FreeBSD 14+ on AMD64 & ARM64 architectures), secure your Host OS with CIS benchmarks, master the architecture with `syswarden manual`, configure the engine via `syswarden config`, and deploy the automated Threat Intelligence feeds natively without legacy bash dependencies.
 
 ---
 
@@ -26,4 +26,4 @@ It features a **Zero-Trust Strict ALLOW Mode**, empowering CISOs to globally loc
 > We have curated a list of advanced, real-world deployment cases to demonstrate how SysWarden seamlessly integrates into complex, highly-available production environments.
 
 - [**Use Cases & Architectures**](https://github.com/duggytuxy/syswarden/wiki/Use-cases)  
-  Discover 15+ critical enterprise scenarios tailored for SOC Analysts, System Administrators, and DevSecOps Engineers. Explore practical setups for Docker Micro-segmentation, SIEM/Wazuh Integrations, Air-Gapped LAN protections, HA Clustering, and dedicated application defenses (GitLab, Odoo, WordPress, APIs).
+  Discover 15 critical enterprise scenarios tailored for SOC Analysts, System Administrators, and DevSecOps Engineers. Explore practical setups for Docker Micro-segmentation, SIEM/Wazuh Integrations, Air-Gapped LAN protections, HA Clustering, and dedicated application defenses (GitLab, Odoo, WordPress, APIs).
