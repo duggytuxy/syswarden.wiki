@@ -3,11 +3,11 @@
 ## System Pre-requisites
 
 > [!WARNING]
-> **Deprecation Notice: Alpine Linux & Bash Scripts**  
-> Alpine Linux support and the legacy Bash orchestrator scripts (`install-syswarden.sh`, `syswarden-manager.sh`) are officially deprecated in v2.00.0. SysWarden is now a fully compiled Go ecosystem. Please deploy on systems utilizing the `systemd` ecosystem (RHEL, Debian, Ubuntu, etc).
+> **Deprecation Notice: Legacy Bash Scripts**  
+> The legacy Bash orchestrator scripts (`install-syswarden.sh`, `syswarden-manager.sh`) are officially deprecated. SysWarden is now a fully compiled Go ecosystem.
 
 > [!IMPORTANT]
-> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+, Rocky Linux 9+ & FreeBSD 14+*.
+> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+, Rocky Linux 9+, Alpine Linux 3.21+ & FreeBSD 14+*.
 
 Ensure your system is fully up-to-date before deploying SysWarden:
 
@@ -36,6 +36,8 @@ V_NUM=${VERSION#v}
 wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_amd64.deb
 # For RHEL/AlmaLinux/Rocky (x86_64)
 wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-1.x86_64.rpm
+# For Alpine Linux (x86_64)
+wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_amd64.apk
 # For FreeBSD 14+ (amd64)
 wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}.txz
 
@@ -51,6 +53,9 @@ apt-get install -y ./syswarden_${V_NUM}_amd64.deb
 
 # For RHEL/AlmaLinux/Rocky systems
 dnf install -y ./syswarden-${V_NUM}-1.x86_64.rpm
+
+# For Alpine Linux
+apk add --allow-untrusted ./syswarden_${V_NUM}_amd64.apk
 
 # For FreeBSD 14+ systems
 pkg add ./syswarden-${V_NUM}.txz
