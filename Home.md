@@ -2,7 +2,7 @@
 
 Welcome to the official documentation for **SysWarden**, the military-grade, zero-trust cybersecurity platform natively built in Go.
 
-SysWarden provides absolute defense-in-depth through High-Speed Network Layer (L3) OSINT filtering, Hardware ARP Spoofing prevention (L2), and an autonomous Web Application Firewall (WAAP/L7) capable of defeating advanced exploits (SQLi, XSS, LFI, RCE) in real-time with zero latency overhead. 
+SysWarden provides absolute defense-in-depth through High-Speed Network Layer (L3) OSINT filtering, Hardware ARP Spoofing prevention (L2), and an autonomous Web Application Firewall (WAAP/L7) capable of defeating advanced exploits (SQLi, XSS, LFI, RCE) in real-time with zero latency overhead. All core defensive subsystems now feature **Full Native IPv4 and IPv6 Support**, ensuring comprehensive protection across modern dual-stack environments. 
 
 It features a **Zero-Trust Strict ALLOW Mode**, empowering CISOs to globally lock down infrastructure and seamlessly whitelist critical GeoIPs and ASNs at the hardware layer, ensuring that only trusted traffic enters the network, while preserving L7 WAAP independence to ban even whitelisted IPs if they act maliciously.
 

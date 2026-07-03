@@ -192,7 +192,7 @@ syswarden alerts
 > All actions are now centralized in the single `syswarden` Go binary.
 
 ```bash
-# Refresh Threat Intelligence feeds (IPv4 blocklist, GeoIP, ASN tables)
+# Refresh Threat Intelligence feeds (IPv4/IPv6 blocklists, GeoIP, ASN tables)
 syswarden update-feeds
 
 # Hot-reload the firewall backend and rules without dropping active connections
