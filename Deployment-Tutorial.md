@@ -145,11 +145,10 @@ SYSWARDEN_ABUSE_API_KEY="your_80_char_api_key_here"
 SYSWARDEN_REPORT_F2B="y"
 SYSWARDEN_REPORT_FW="y"
 
-# High-Availability Cluster Configuration
+# High-Availability Cluster Configuration (TLS P2P API)
 SYSWARDEN_HA_ENABLED="y"
 SYSWARDEN_HA_PEER_IP="10.0.0.2"
-SYSWARDEN_HA_PEER_PORT="22"
-SYSWARDEN_HA_STRICT_HOST_KEY="n"
+SYSWARDEN_HA_PEER_PORT="62026"
 
 # SIEM Forwarding Configuration
 SYSWARDEN_SIEM_ENABLED="y"
