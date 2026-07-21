@@ -128,6 +128,8 @@ SYSWARDEN_HONEYPORTS="6379, 3306"
 
 SYSWARDEN_LIST_CHOICE="1"
 SYSWARDEN_CUSTOM_URL=""
+SYSWARDEN_CUSTOM_URL_IPV6=""
+SYSWARDEN_CUSTOM_HASH_IPV6=""
 SYSWARDEN_ENABLE_GEO="n"
 # Classic mode: block these countries
 SYSWARDEN_GEO_CODES="ru cn kp ir"
@@ -298,9 +300,11 @@ SYSWARDEN_LAN_MODE="y"
 # If you have a custom blocklist hosted internally:
 SYSWARDEN_LIST_CHOICE="3"
 SYSWARDEN_CUSTOM_URL="https://your-internal-server.local/custom_blocklist.txt"
+SYSWARDEN_CUSTOM_URL_IPV6="https://your-internal-server.local/custom_blocklist_ipv6.txt"
+SYSWARDEN_CUSTOM_HASH_IPV6="sha256:abcd..."
 ```
 
-When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` above).
+When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` and `SYSWARDEN_CUSTOM_URL_IPV6` above).
 
 ## Insider Threat Detection (Shadow Mode & Honeyports)
 
