@@ -20,18 +20,27 @@ This document illustrates 15 critical enterprise deployment scenarios (Use Cases
 **SysWarden Approach:**
 A combination of the hardware firewall (L3) fueled by global Threat Intelligence and the WAAP engine (L7) to intercept complex malicious payloads.
 
-**Configuration (`syswarden config`):**
-```bash
-# Enable Global OSINT blocklist (1 = Standard Data-Shield feed)
-SYSWARDEN_LIST_CHOICE="1"
-# Enable GeoIP Blocking and explicitly target hostile regions
-SYSWARDEN_ENABLE_GEO="y"
-SYSWARDEN_GEO_CODES="ru cn kp ir"
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[core]
+# Tag this server in the TUI to prevent confusion
+profile_name = "Edge-Proxy-Public"
 
+[network.blocklists]
+# Enable Global OSINT blocklist (1 = Standard Data-Shield feed)
+list_choice = "1"
+
+[network.geo]
+# Enable GeoIP Blocking and explicitly target hostile regions
+enabled = true
+blocked_countries = ["ru", "cn", "kp", "ir"]
+
+[waap]
 # Enable WAAP Auto-Discovery (Zero-Config)
 # Dynamically tails logs and instantly blocks L7 payloads (SQLi, XSS, LFI)
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
-SYSWARDEN_BRUTEFORCE_THRESHOLD="3"
+bruteforce_logs = "auto"
+bruteforce_threshold = 3
 ```
 
 **Execution & Best Practices:**
@@ -53,16 +62,21 @@ syswarden tui
 **SysWarden Approach:**
 Enable LAN mode (to save RAM by disabling external OSINT downloads) and strictly lock down the Data Link Layer (L2) via ARP protection.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[core]
+# Tag this air-gapped node in the TUI
+profile_name = "AirGapped-DB-Primary"
+
+[security.l2]
 # Optimize RAM/CPU for isolated servers (Disables external feeds)
-SYSWARDEN_LAN_MODE="y"
+lan_mode = true
 
 # Aggressive L2 Protection
-SYSWARDEN_ENABLE_L2="y"
+enable_l2 = true
 # Enable strict ARP request limiting (hardcoded at 10/sec) to prevent ARP Spoofing
-SYSWARDEN_ARP_PROTECT="y"
-
+arp_protect = true
 ```
 
 > [!IMPORTANT]
@@ -76,15 +90,22 @@ SYSWARDEN_ARP_PROTECT="y"
 **SysWarden Approach:**
 SysWarden integrates natively into the `DOCKER-USER` chain via Nftables. All malicious IPs are intercepted **before** Docker routing occurs.
 
-**Configuration (`syswarden config`):**
-```bash
-# Critical threat intelligence for cloud servers
-SYSWARDEN_LIST_CHOICE="2"
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[core]
+# Identify this specific node in the fleet
+profile_name = "Docker-Swarm-Node01"
 
+[network.blocklists]
+# Critical threat intelligence for cloud servers
+list_choice = "2"
+
+[network.asn]
 # Radical blocking of Anonymous IP ranges and Cloud Hosters (AWS, Azure, Tor)
-SYSWARDEN_ENABLE_ASN="y"
+enabled = true
 # Example: Block AS16509 (AWS) if they have no legitimate reason to call your API
-SYSWARDEN_ASN_LIST="AS16509 AS14061"
+blocked_asns = ["AS16509", "AS14061"]
 ```
 
 **Execution & Best Practices:**
@@ -103,20 +124,23 @@ syswarden block 10.50.0.0/16
 **SysWarden Approach:**
 Transmit WAAP telemetry in native JSON format via UDS (Unix Domain Socket) to Rsyslog, with TLS encryption to the SIEM, combined with instant Discord Webhook alerts.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/40-integrations.toml
+[integrations.webhooks]
 # Webhook Configuration
-SYSWARDEN_ENABLE_WEBHOOK="y"
-SYSWARDEN_WEBHOOK_URL_DISCORD="https://discord.com/api/webhooks/your_token"
+enabled = true
+discord_url = "https://discord.com/api/webhooks/your_token"
 
+[integrations.siem]
 # SIEM Integration (Syslog/JSON Transmission)
-SYSWARDEN_SIEM_ENABLED="y"
-SYSWARDEN_SIEM_IP="192.168.1.200"
-SYSWARDEN_SIEM_PORT="6514"
-SYSWARDEN_SIEM_PROTO="tls"
+enabled = true
+ip = "192.168.1.200"
+port = "6514"
+protocol = "tls"
 
 # CA Certificate to force strict TLS encryption (CWE-319 Mitigation)
-SYSWARDEN_SIEM_TLS_CA="/etc/ssl/certs/siem-ca.crt"
+tls_ca = "/etc/ssl/certs/siem-ca.crt"
 ```
 
 > [!TIP]
@@ -130,15 +154,18 @@ SYSWARDEN_SIEM_TLS_CA="/etc/ssl/certs/siem-ca.crt"
 **SysWarden Approach:**
 Activate the HA Cluster orchestrator. Nodes dynamically share the state of their memory ban tables securely over SSH.
 
-**Configuration (`syswarden config`): (On Node 1, pointing to Node 2)**
-```bash
-# Enable Cluster Synchronization
-SYSWARDEN_HA_ENABLED="y"
-SYSWARDEN_HA_PEER_IP="10.0.0.2"
-SYSWARDEN_HA_PEER_PORT="62026"
+**Configuration (Modular TOML): (On Node 1, pointing to Node 2)**
+```toml
+# /etc/syswarden/config/modules/40-integrations.toml
+[core]
+# Identify the node in the cluster
+profile_name = "HA-Cluster-Node1"
 
-# MitM protection
-SYSWARDEN_HA_STRICT_HOST_KEY="y"
+[integrations.ha]
+# Enable Cluster Synchronization
+enabled = true
+peer_ips = ["10.0.0.2"]
+peer_port = 62026
 ```
 
 > [!IMPORTANT]
@@ -154,15 +181,18 @@ SYSWARDEN_HA_STRICT_HOST_KEY="y"
 **SysWarden Approach:**
 Monitor SSH authentication natively (port 22) and utilize WAAP L7 protection to mitigate Remote Code Execution (RCE) attempts on the GitLab web interface.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/30-waap.toml
+[core]
 # Ensure SSH port is actively monitored (leave empty for auto-detect)
-SYSWARDEN_SSH_PORT=""
-# Rapidly ban bruteforcers
-SYSWARDEN_BRUTEFORCE_THRESHOLD="4"
+ssh_port = ""
 
+[waap]
+# Rapidly ban bruteforcers
+bruteforce_threshold = 4
 # Explicitly monitor GitLab's custom embedded Nginx logs
-SYSWARDEN_BRUTEFORCE_LOGS="/var/log/gitlab/nginx/gitlab_access.log"
+bruteforce_logs = "/var/log/gitlab/nginx/gitlab_access.log"
 ```
 
 ---
@@ -173,14 +203,17 @@ SYSWARDEN_BRUTEFORCE_LOGS="/var/log/gitlab/nginx/gitlab_access.log"
 **SysWarden Approach:**
 Following a rigorous Risk Analysis verifying that no legitimate third-party API depends on these cloud networks, enforce strict ASN blocking to prevent automated scraping or corporate espionage. Explicitly whitelist your corporate subnets.
 
-**Configuration (`syswarden config`):**
-```bash
-SYSWARDEN_ENABLE_ASN="y"
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network.asn]
+enabled = true
 # Block DigitalOcean, OVH, AWS, Azure, and Google Cloud ASNs
-SYSWARDEN_ASN_LIST="AS14061 AS16276 AS16509 AS8075 AS15169"
+blocked_asns = ["AS14061", "AS16276", "AS16509", "AS8075", "AS15169"]
 
+[waap]
 # Explicitly monitor the ERP's custom application logs for L7 exploits
-SYSWARDEN_BRUTEFORCE_LOGS="/var/log/odoo/odoo-server.log /var/log/nginx/access.log"
+bruteforce_logs = "/var/log/odoo/odoo-server.log /var/log/nginx/access.log"
 ```
 
 **Execution & Best Practices:**
@@ -211,15 +244,23 @@ syswarden whitelist 10.200.0.0/16
 **SysWarden Approach:**
 Deploy SysWarden on the bare-metal worker nodes running the Ingress. SysWarden acts as a hyper-efficient kernel proxy shield.
 
-**Configuration (`syswarden config`):**
-```bash
-# Enable Data-Shield (Choice 1) to block known bad IPs instantly
-SYSWARDEN_LIST_CHOICE="1"
-# Enable Spamhaus ASN Drop list for extra botnet protection
-SYSWARDEN_USE_SPAMHAUS="y"
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[core]
+# Explicitly name the K8s node in the TUI
+profile_name = "K8s-Ingress-Node"
 
+[network.blocklists]
+# Enable Data-Shield (Choice 1) to block known bad IPs instantly
+list_choice = "1"
+
+# Enable Spamhaus ASN Drop list for extra botnet protection
+# Note: Spamhaus integration is managed within the network ASN module natively.
+
+[waap]
 # Explicitly monitor the Ingress controller access logs
-SYSWARDEN_BRUTEFORCE_LOGS="/var/log/ingress-nginx/access.log"
+bruteforce_logs = "/var/log/ingress-nginx/access.log"
 ```
 
 ---
@@ -230,11 +271,13 @@ SYSWARDEN_BRUTEFORCE_LOGS="/var/log/ingress-nginx/access.log"
 **SysWarden Approach:**
 Tail the mail logs natively. SysWarden’s engine replaces Fail2ban entirely and bans SMTP brute-forcers instantly.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/30-waap.toml
+[waap]
 # Add mail logs to the monitoring queue alongside web logs
-SYSWARDEN_BRUTEFORCE_LOGS="auto /var/log/mail.log"
-SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
+bruteforce_logs = "auto /var/log/mail.log"
+bruteforce_threshold = 5
 ```
 
 ---
@@ -247,11 +290,15 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
 **SysWarden Approach:**
 Zero-Config WAAP natively detects SQL injections (e.g., `union select`) and Cross-Site Scripting (XSS) in the URL payloads without breaking legitimate WordPress functionalities.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[waap]
 # Auto-discovery will find Nginx/Apache logs automatically
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
-SYSWARDEN_LIST_CHOICE="1"
+bruteforce_logs = "auto"
+
+[network.blocklists]
+list_choice = "1"
 ```
 
 > [!TIP]
@@ -265,11 +312,13 @@ SYSWARDEN_LIST_CHOICE="1"
 **SysWarden Approach:**
 SysWarden natively detects the signatures of popular hacking tools (Nuclei, Masscan, SQLmap) within the HTTP traffic and enforces an immediate, permanent hardware ban.
 
-**Configuration (`syswarden config`):**
-```bash
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/30-waap.toml
+[waap]
+bruteforce_logs = "auto"
 # Strict threshold to block API enumeration instantly
-SYSWARDEN_BRUTEFORCE_THRESHOLD="2"
+bruteforce_threshold = 2
 ```
 
 ---
@@ -280,10 +329,12 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="2"
 **SysWarden Approach:**
 Ensure the `Catch-All` rule (default behavior in SysWarden's firewall backend) silently drops all internet noise hitting closed or unprotected ports. Only explicitly whitelisted IPs will be allowed through seamlessly.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/00-core.toml
+[core]
 # Hardening mode strictly secures the OS
-SYSWARDEN_HARDENING="y"
+hardening_enabled = true
 ```
 
 **Execution & Best Practices:**
@@ -302,11 +353,13 @@ syswarden alerts
 **SysWarden Approach:**
 SysWarden monitors the Nginx reverse proxy logs. Because the WAAP Engine parses logs asynchronously, your Node.js backend experiences zero latency overhead while remaining fully protected from L7 exploits.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/30-waap.toml
+[waap]
 # Fully optimized for asynchronous web stacks
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
-SYSWARDEN_BRUTEFORCE_WINDOW="120"
+bruteforce_logs = "auto"
+bruteforce_window_seconds = 120
 ```
 
 ---
@@ -317,13 +370,16 @@ SYSWARDEN_BRUTEFORCE_WINDOW="120"
 **SysWarden Approach:**
 Utilize the configuration variable `SYSWARDEN_WHITELIST_IPS` to permanently protect the corporate IP range, ensuring developers are immune to WAAP blockades during active testing.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network]
 # Permanently whitelist the developer office IPs in the core config
-SYSWARDEN_WHITELIST_IPS="203.0.113.100 203.0.113.101"
+whitelist_ips = ["203.0.113.100", "203.0.113.101"]
 
+[waap]
 # Increase the threshold for 404/403 errors during active development
-SYSWARDEN_BRUTEFORCE_THRESHOLD="50"
+bruteforce_threshold = 50
 ```
 
 ---
@@ -340,12 +396,14 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="50"
 **SysWarden Approach:**
 Enforce absolute Zero-Trust Geo-Fencing. By populating the `SYSWARDEN_GEO_ALLOWED` variable, SysWarden drops the entire world at Layer 3 with O(1) latency, permitting only traffic originating from the authorized domestic territories.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/10-network.toml
+[network.geo]
 # Disable classic module to prevent redundant memory allocation
-SYSWARDEN_ENABLE_GEO="n"
+enabled = false
 # Zero-Trust Strict ALLOW: Only accept traffic from France (FR) and Germany (DE)
-SYSWARDEN_GEO_ALLOWED="FR DE"
+allowed_countries = ["FR", "DE"]
 ```
 
 ---
@@ -356,12 +414,14 @@ SYSWARDEN_GEO_ALLOWED="FR DE"
 **SysWarden Approach:**
 Instead of managing thousands of individual partner IPs, SysWarden restricts access exclusively to the Autonomous System Numbers (ASNs) owned by your partners. Any IP outside of these specific ASNs is violently dropped by Nftables.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/10-network.toml
+[network.asn]
 # Disable classic module to prevent redundant memory allocation
-SYSWARDEN_ENABLE_ASN="n"
+enabled = false
 # Zero-Trust Strict ALLOW: Only accept traffic from these specific ASNs
-SYSWARDEN_ASN_ALLOWED="AS1234 AS5678 AS91011"
+allowed_asns = ["AS1234", "AS5678", "AS91011"]
 ```
 
 ---
@@ -372,15 +432,18 @@ SYSWARDEN_ASN_ALLOWED="AS1234 AS5678 AS91011"
 **SysWarden Approach:**
 SysWarden establishes the baseline perimeter by dropping all non-EU traffic via hardware Nftables (Zero-Trust L3). Simultaneously, the autonomous WAAP Engine (L7) actively monitors the allowed domestic traffic. If a whitelisted domestic IP attempts an exploit, the WAAP retains absolute independence: it intercepts the malicious payload, instantly overrides the whitelist via the `banned_ips` set, and reports the breach to the SIEM.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network.geo]
 # L3 Hardware Lock-down (Only allow specific EU countries)
-SYSWARDEN_ENABLE_GEO="n"
-SYSWARDEN_GEO_ALLOWED="FR DE IT ES BE LU"
+enabled = false
+allowed_countries = ["FR", "DE", "IT", "ES", "BE", "LU"]
 
+[waap]
 # L7 WAAP Active Monitoring (Ensuring malicious domestic IPs are still banned)
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
-SYSWARDEN_BRUTEFORCE_THRESHOLD="3"
+bruteforce_logs = "auto"
+bruteforce_threshold = 3
 ```
 
 **Execution & Best Practices:**
@@ -399,16 +462,21 @@ syswarden audit
 **SysWarden Approach:**
 SysWarden natively hooks into the FreeBSD `pf` (Packet Filter) engine. By defining dynamic `<syswarden_blacklist>` and `<banned_ips>` tables, SysWarden blocks threats at the host OS perimeter (L3), shielding all downstream Jails without requiring complex NAT bridging or manual rule replication within each Jail.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network.blocklists]
 # Global Threat Intel blocking for FreeBSD
-SYSWARDEN_LIST_CHOICE="1"
-SYSWARDEN_ENABLE_GEO="y"
-SYSWARDEN_GEO_CODES="ru cn kp"
+list_choice = "1"
 
+[network.geo]
+enabled = true
+blocked_countries = ["ru", "cn", "kp"]
+
+[waap]
 # The WAAP automatically protects exposed Jail ports (e.g., Nginx running in a Jail)
-SYSWARDEN_BRUTEFORCE_LOGS="/var/log/nginx-jail/access.log"
-SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
+bruteforce_logs = "/var/log/nginx-jail/access.log"
+bruteforce_threshold = 5
 ```
 
 ---
@@ -419,14 +487,19 @@ SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
 **SysWarden Approach:**
 By deploying SysWarden locally on the FreeBSD storage node, the Go engine continuously tails the authentication logs (`/var/log/auth.log`). Any brute-force attempts on SSH are intercepted, and the attacking IP is instantly pushed into the PF `<banned_ips>` table, effectively isolating the storage appliance from the infected subnet.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[security.l2]
 # Optimized for isolated storage arrays (no external OSINT downloads)
-SYSWARDEN_LAN_MODE="y"
+lan_mode = true
 
+[core]
 # Explicit FreeBSD SSH Port protection
-SYSWARDEN_SSH_PORT="22"
-SYSWARDEN_BRUTEFORCE_LOGS="auto"
+ssh_port = "22"
+
+[waap]
+bruteforce_logs = "auto"
 ```
 
 ---
@@ -437,14 +510,17 @@ SYSWARDEN_BRUTEFORCE_LOGS="auto"
 **SysWarden Approach:**
 SysWarden directly orchestrates `pf` to enforce strict ASN blocking at the edge. The integration creates a hardware-level drop for any packets originating from blacklisted ASNs or known malicious IPs (Data-Shield) before they consume FRR routing resources. The Go engine applies these millions of CIDRs cleanly into PF tables.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network.asn]
 # Drop hostile ASNs (e.g., known bulletproof hosters) at the edge router
-SYSWARDEN_ENABLE_ASN="y"
-SYSWARDEN_ASN_LIST="AS12345 AS98765"
+enabled = true
+blocked_asns = ["AS12345", "AS98765"]
 
+[network.blocklists]
 # Sync global blocklists into PF tables
-SYSWARDEN_LIST_CHOICE="1"
+list_choice = "1"
 ```
 
 ---
@@ -457,18 +533,22 @@ SYSWARDEN_LIST_CHOICE="1"
 **SysWarden Approach:**
 SysWarden's native **Shadow Mode** actively monitors whitelisted IPs. Instead of enforcing a ban that would disrupt legitimate operations, any malicious L7 WAAP triggers or L3 Honeyport hits originating from the whitelisted IP will silently generate a `SHADOW-ALERT`. 
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/99-user.toml
+[network]
 # Whitelist the administrator subnet
-SYSWARDEN_WHITELIST_INFRA="y"
-SYSWARDEN_WHITELIST_IPS="10.0.50.0/24"
+whitelist_infra = true
+whitelist_ips = ["10.0.50.0/24"]
 
+[integrations.webhooks]
 # Enable webhooks for silent alerting
-SYSWARDEN_ENABLE_WEBHOOK="y"
-SYSWARDEN_WEBHOOK_URL_SLACK="https://hooks.slack.com/services/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID/YOUR_SECRET_TOKEN"
+enabled = true
+slack_url = "https://hooks.slack.com/services/YOUR_WORKSPACE_ID/YOUR_CHANNEL_ID/YOUR_SECRET_TOKEN"
 
+[security]
 # Configure Honeyports to trap lateral movement scanners
-SYSWARDEN_HONEYPORTS="6379, 3306, 27017, 5432"
+honeyports = ["6379", "3306", "27017", "5432"]
 ```
 
 **Execution & Best Practices:**
@@ -487,10 +567,12 @@ syswarden alerts
 **SysWarden Approach:**
 Deploy **Honeyports** directly at the kernel perimeter (Nftables/PF) on a standard application node. By exposing fake database ports, any internal scanner (e.g., Nmap) or automated ransomware worm that touches these ports is instantly trapped.
 
-**Configuration (`syswarden config`):**
-```bash
+**Configuration (Modular TOML):**
+```toml
+# /etc/syswarden/config/modules/20-security.toml
+[security]
 # Expose decoy ports for Redis, MySQL, MongoDB, and PostgreSQL
-SYSWARDEN_HONEYPORTS="6379, 3306, 27017, 5432"
+honeyports = ["6379", "3306", "27017", "5432"]
 ```
 
 > [!IMPORTANT]

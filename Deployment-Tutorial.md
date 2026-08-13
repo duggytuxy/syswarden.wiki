@@ -101,83 +101,79 @@ tar -xzf syswarden-release.tar.gz
 
 ## Unattended Installation & Configuration (CI/CD / Ansible)
 
-You can bypass interactive installation prompts by providing a configuration file (`syswarden-auto.conf`). This is perfect for fleet management or Terraform cloud-init deployments.
+You can bypass interactive installation prompts by providing a configuration file in TOML format. This is perfect for fleet management or Terraform cloud-init deployments. SysWarden v3 utilizes a modular architecture located at `/etc/syswarden/config/modules/` (from `00-core.toml` to `99-user.toml`). You can provide a unified master file that SysWarden will automatically parse.
 
-```TOML
-# Complete configuration example for syswarden-auto.conf
-SYSWARDEN_ENTERPRISE_MODE="n"
-SYSWARDEN_SSH_PORT="22"
-SYSWARDEN_FIREWALL_BACKEND="nftables"
-SYSWARDEN_WHITELIST_INFRA="y"
-SYSWARDEN_WHITELIST_IPS="192.168.1.50 203.0.113.10"
-SYSWARDEN_ENABLE_WG="y"
-SYSWARDEN_WG_PORT="51820"
-SYSWARDEN_WG_SUBNET="10.66.66.0/24"
-SYSWARDEN_USE_DOCKER="y"
-SYSWARDEN_HARDENING="n"
-APPLY_CIS_L2_HARDENING="y"
+```toml
+# Complete configuration example (e.g., custom-config.toml)
 
-# Layer 2 / Network Interface Filtering
-SYSWARDEN_ENABLE_L2="y"
-SYSWARDEN_ARP_PROTECT="y"
+[core]
+profile_name = "Production-Node-01"
+enterprise_mode = false
+ssh_port = "22"
+firewall_backend = "nftables"
+hardening_enabled = false
+cis_l2_hardening = true
+secure_wipe_conf = true
 
-# Local LAN Mode (Air-Gapped)
-SYSWARDEN_LAN_MODE="n"
-# Honeyports (Insider Threat L3 Lures)
-SYSWARDEN_HONEYPORTS="6379, 3306"
+[network]
+whitelist_infra = true
+whitelist_ips = ["192.168.1.50", "203.0.113.10"]
 
-SYSWARDEN_LIST_CHOICE="1"
-SYSWARDEN_CUSTOM_URL=""
-SYSWARDEN_CUSTOM_URL_IPV6=""
-SYSWARDEN_CUSTOM_HASH_IPV6=""
-SYSWARDEN_ENABLE_GEO="n"
-# Classic mode: block these countries
-SYSWARDEN_GEO_CODES="ru cn kp ir"
-# Zero-Trust Strict ALLOW: if populated (e.g. "FR DE"), all other countries are blocked
-SYSWARDEN_GEO_ALLOWED=""
+[network.wireguard]
+enabled = true
+port = "51820"
+subnet = "10.66.66.0/24"
 
-SYSWARDEN_ENABLE_ASN="y"
-# Classic mode: block these ASNs
-SYSWARDEN_ASN_LIST="AS30823 AS210644"
-# Zero-Trust Strict ALLOW: if populated (e.g. "AS1234"), all other ASNs are blocked
-SYSWARDEN_ASN_ALLOWED=""
-SYSWARDEN_USE_SPAMHAUS="y"
-SYSWARDEN_ENABLE_ABUSE="y"
-SYSWARDEN_ABUSE_API_KEY="your_80_char_api_key_here"
-SYSWARDEN_REPORT_F2B="y"
-SYSWARDEN_REPORT_FW="y"
+[network.blocklists]
+list_choice = "1"
+custom_url = ""
+custom_url_ipv6 = ""
+custom_hash_ipv6 = ""
 
-# High-Availability Cluster Configuration (TLS P2P API)
-SYSWARDEN_HA_ENABLED="y"
-SYSWARDEN_HA_PEER_IP="10.0.0.2"
-SYSWARDEN_HA_PEER_PORT="62026"
+[network.geo]
+enabled = false
+blocked_countries = ["ru", "cn", "kp", "ir"]
+allowed_countries = []
 
-# SIEM Forwarding Configuration
-SYSWARDEN_SIEM_ENABLED="y"
-SYSWARDEN_SIEM_IP="192.168.1.100"
-SYSWARDEN_SIEM_PORT="514"
-SYSWARDEN_SIEM_PROTO="udp"
-SYSWARDEN_SIEM_TLS_CA="/etc/ssl/certs/siem.pem"
+[network.asn]
+enabled = true
+blocked_asns = ["AS30823", "AS210644"]
+allowed_asns = []
 
-# Wazuh HIDS Integration
-SYSWARDEN_ENABLE_WAZUH="y"
-SYSWARDEN_WAZUH_IP="10.0.0.5"
-SYSWARDEN_WAZUH_NAME="web-prod-01"
-SYSWARDEN_WAZUH_GROUP="default"
-SYSWARDEN_WAZUH_COMM_PORT="1514"
-SYSWARDEN_WAZUH_ENROLL_PORT="1515"
-SYSWARDEN_SECURE_WIPE_CONF="y"
+[security.l2]
+enable_l2 = true
+arp_protect = true
+lan_mode = false
+
+[security]
+honeyports = ["6379", "3306"]
+
+[integrations.ha]
+enabled = true
+peer_ips = ["10.0.0.2"]
+peer_port = 62026
+
+[integrations.siem]
+enabled = true
+ip = "192.168.1.100"
+port = "514"
+protocol = "udp"
+tls_ca = "/etc/ssl/certs/siem.pem"
+
+[integrations.abuseipdb]
+enabled = true
+api_key = "your_80_char_api_key_here"
 ```
 
 Pass the file as an argument to the CLI:
 
 ```bash
-syswarden install --config /path/to/syswarden-auto.conf
+syswarden install --config /path/to/custom-config.toml
 ```
 
 ## Enterprise Telemetry Dashboard Access
 
-SysWarden v2.00.0 introduces two distinct Terminal User Interfaces (TUI) for real-time observability of the system daemon (`syswarden-core`) and WAF.
+SysWarden v2.00.0 introduces two distinct Terminal User Interfaces (TUI) for real-time observability of the system daemon (`syswarden-core`) and WAF. The primary dashboard is fully responsive, geometrically perfect, and Profile-Aware, ensuring that the **Profile Name** (`Production-Node-01`) is always prominently displayed to prevent administrative errors. Additionally, the WAF L7 bans timeline dynamically synchronizes with your local system time over a rolling 24-hour window.
 
 ```bash
 # Launch the main interactive terminal dashboard
@@ -261,20 +257,21 @@ Starting with v2.01.0, SysWarden completely replaces Fail2ban. It autonomously t
 
 To enable it, we strongly recommend reading the `syswarden manual` to master the architecture, then simply edit your configuration using `syswarden config` and fill in the following variables:
 
-```bash
+```toml
+[waap]
 # Space-separated list of application access logs to tail
-SYSWARDEN_BRUTEFORCE_LOGS="/var/log/traefik/access.log /var/log/nginx/*.log"
+bruteforce_logs = "/var/log/traefik/access.log /var/log/nginx/*.log"
 # Number of authentication failures allowed before ban
-SYSWARDEN_BRUTEFORCE_THRESHOLD="5"
+bruteforce_threshold = 5
 # Sliding window in seconds for the threshold
-SYSWARDEN_BRUTEFORCE_WINDOW="60"
+bruteforce_window_seconds = 60
 ```
 
 Once configured, run `syswarden reload` or `syswarden install`. You can safely uninstall Fail2ban (`apt-get purge fail2ban`) as SysWarden natively tracks these attacks in-memory without any OS resource bloat.
 
 > [!TIP]
 > **Pro Tip (Zero-Config WAAP Auto-Discovery)**: 
-> By default, `SYSWARDEN_BRUTEFORCE_LOGS` is set to `"auto"`. SysWarden will intelligently scan your server and automatically monitor Nginx, Apache, Caddy, Traefik, or Lighttpd logs if they exist.
+> By default, `bruteforce_logs` is set to `"auto"`. SysWarden will intelligently scan your server and automatically monitor Nginx, Apache, Caddy, Traefik, or Lighttpd logs if they exist.
 > If you prefer manual configuration, you can specify exact paths separated by a **space** (e.g. `/path/to/nginx.log /path/to/apache.log`), or use the **wildcard `*`** (e.g. `/var/log/nginx/*.log`).
 > If left empty (`""`), the WAAP (L7) engine sleeps completely (0% CPU usage).
 
@@ -282,29 +279,32 @@ Once configured, run `syswarden reload` or `syswarden install`. You can safely u
 
 Starting with v2.01.11, SysWarden offers robust OSI Layer 2 protection to secure virtual instances (Docker, Proxmox) and physical LAN environments. This natively operates via `nftables` using the `netdev` and `arp` families.
 
-```bash
+```toml
+[security.l2]
 # Enable OSI Layer 2 ARP Spoofing Prevention
-SYSWARDEN_ENABLE_L2="y"
+enable_l2 = true
 
 # Activate strict ARP Flooding protection (Limits ARP requests to 10/second to prevent network poisoning without breaking HA/VRRP)
-SYSWARDEN_ARP_PROTECT="y"
+arp_protect = true
 ```
 
 ## Local LAN Mode (Air-Gapped / Zero-Trust)
 
 If SysWarden is installed on a strictly internal, non-exposed server (e.g., inside a private VLAN without NAT Port-Forwarding), you can explicitly enable LAN Mode.
 
-```bash
-SYSWARDEN_LAN_MODE="y"
+```toml
+[security.l2]
+lan_mode = true
 
+[network.blocklists]
 # If you have a custom blocklist hosted internally:
-SYSWARDEN_LIST_CHOICE="3"
-SYSWARDEN_CUSTOM_URL="https://your-internal-server.local/custom_blocklist.txt"
-SYSWARDEN_CUSTOM_URL_IPV6="https://your-internal-server.local/custom_blocklist_ipv6.txt"
-SYSWARDEN_CUSTOM_HASH_IPV6="sha256:abcd..."
+list_choice = "3"
+custom_url = "https://your-internal-server.local/custom_blocklist.txt"
+custom_url_ipv6 = "https://your-internal-server.local/custom_blocklist_ipv6.txt"
+custom_hash_ipv6 = "sha256:abcd..."
 ```
 
-When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `SYSWARDEN_CUSTOM_URL` and `SYSWARDEN_CUSTOM_URL_IPV6` above).
+When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `custom_url` and `custom_url_ipv6` above).
 
 ## Insider Threat Detection (Shadow Mode & Honeyports)
 
@@ -318,9 +318,10 @@ When a whitelisted infrastructure IP or an administrator triggers a WAAP (L7) ru
 **2. Honeyports (L3 Lures)**
 Deploy fake, non-existent ports directly in the kernel firewall to trap internal scanners. 
 
-```bash
+```toml
+[security]
 # Comma-separated list of decoy ports to trap attackers
-SYSWARDEN_HONEYPORTS="6379, 27017, 3306"
+honeyports = ["6379", "27017", "3306"]
 ```
 Any external connection to these ports instantly results in an IP ban. Internal whitelisted IPs trigger a Shadow Alert.
 
