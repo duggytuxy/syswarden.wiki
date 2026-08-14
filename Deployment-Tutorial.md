@@ -1,337 +1,287 @@
 # Deployment Tutorial
 
-## System Pre-requisites
+> Status: Current
+> Documentation baseline: v4.02.8
 
-> [!WARNING]
-> **Deprecation Notice: Legacy Bash Scripts**  
-> The legacy Bash orchestrator scripts (`install-syswarden.sh`, `syswarden-manager.sh`) are officially deprecated. SysWarden is now a fully compiled Go ecosystem.
+This tutorial is deliberately conservative. The current baseline does not have
+a completed privileged install, upgrade and rollback matrix. Perform evaluation
+only on a disposable laboratory host with an out-of-band console and a tested
+snapshot. Do not start on a remote-only or critical host.
 
-> [!IMPORTANT]
-> Supported OS: *Debian 12+, Ubuntu 24.04+, RHEL 9+, Oracle Linux 10+, Fedora 43+, CentOS Stream, AlmaLinux 10+, Rocky Linux 9+, Alpine Linux 3.21+ & FreeBSD 14+*.
+## 1. Target decision
 
-Ensure your system is fully up-to-date before deploying SysWarden:
+| Package family | Architectures produced by the workflow | Decision for v4.02.8 |
+| :--- | :--- | :--- |
+| DEB | amd64, arm64 | Laboratory evaluation after inspecting the exact release assets |
+| RPM | x86_64, aarch64 | Laboratory evaluation after inspecting the exact release assets |
+| APK | x86_64, aarch64 | Do not install: current binaries require glibc, while standard Alpine is musl-based |
+| FreeBSD package | amd64 | Do not install: the package uses `/usr/local/syswarden/bin`, but current runtime/service code still references `/opt/syswarden` |
 
-```bash
-# FreeBSD 14+
-pkg update && pkg install -y wget curl git
+Distribution names and package metadata are not lifecycle evidence. A target
+becomes release-qualified only after installation, service start, firewall
+checks, upgrade, second restart, rollback and uninstallation have passed on the
+same candidate.
 
-# Debian / Ubuntu
-apt update && apt upgrade -y && apt install wget curl git -y
+## 2. Recovery prerequisites
 
-# RHEL / AlmaLinux / Rocky Linux / Fedora
-dnf update -y && dnf install wget curl git -y
-```
+Before any host-mutating action:
 
-## Package Installation (.deb & .rpm) (Recommended)
+1. Use a disposable VM or take a restorable host snapshot.
+2. Confirm an out-of-band console that does not depend on the protected network
+   path.
+3. Record the active SSH port and a separate recovery account.
+4. Back up `/etc/syswarden`, `/var/lib/syswarden`, `/var/log/syswarden`, SSH
+   configuration, firewall rules and relevant hardening files if they exist.
+5. Record existing systemd, OpenRC or rc.d service state.
+6. Confirm how the VM snapshot will be restored if the host loses networking.
 
-Install SysWarden using native packages for your distribution. This method places the `syswarden` Go binary natively in your PATH and sets up all required directories.
-
-```bash
-# 1. Fetch the latest release version automatically
-VERSION=$(curl -s https://api.github.com/repos/duggytuxy/syswarden/releases/latest | grep '"tag_name":' | cut -d '"' -f 4)
-V_NUM=${VERSION#v}
-
-# 2. Download the appropriate package for your distribution and its associated checksum file from the GitHub assets
-# For Debian/Ubuntu (amd64 & arm64)
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_amd64.deb
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_arm64.deb
-# For RHEL/AlmaLinux/Rocky (x86_64 & aarch64)
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-1.x86_64.rpm
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}-1.aarch64.rpm
-# For Alpine Linux (x86_64 & aarch64)
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_x86_64.apk
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden_${V_NUM}_aarch64.apk
-# For FreeBSD 14+ (amd64)
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-${V_NUM}.txz
-
-# Also download the checksum file
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/SHA256SUMS.txt
-
-# 3. Verify package integrity
-sha256sum -c SHA256SUMS.txt --ignore-missing
-
-# 4. Install the package
-# For Debian/Ubuntu systems
-apt-get install -y ./syswarden_${V_NUM}_*.deb
-
-# For RHEL/AlmaLinux/Rocky systems
-dnf install -y ./syswarden-${V_NUM}-1.*.rpm
-
-# For Alpine Linux
-apk add --allow-untrusted ./syswarden_${V_NUM}_*.apk
-
-# For FreeBSD 14+ systems
-pkg add ./syswarden-${V_NUM}.txz
-```
-
-## Source Installation (Go 1.26+ Required)
-
-If you wish to compile SysWarden natively from source, ensure you have Go 1.26+ installed.
+Example Linux evidence capture for a laboratory host:
 
 ```bash
-# Clone the repository
-git clone https://github.com/duggytuxy/syswarden.git
-cd syswarden || exit
-
-# Compile all modules (Core, CLI, TUI) via the PowerShell script
-./build.ps1
-
-# OR compile manually via the Go workspace
-cd src/core/syswarden-cli && go build -o syswarden main.go
-mv syswarden /usr/local/bin/
+sudo mkdir -p /root/syswarden-preflight
+sudo cp -a /etc/syswarden /root/syswarden-preflight/etc-syswarden 2>/dev/null || true
+sudo nft list ruleset > /root/syswarden-preflight/nftables.before 2>/dev/null || true
+sudo systemctl list-unit-files 'syswarden-*' > /root/syswarden-preflight/services.before 2>/dev/null || true
 ```
 
-## Enterprise Installation (Default-Deny / SLSA Level 3)
+These files are evidence, not a complete rollback. The VM snapshot remains the
+recovery mechanism for the current baseline.
 
-SysWarden releases are cryptographically signed using GitHub Artifact Attestations to guarantee supply chain integrity. For environments compliant with ISO 27001 or NIS2, it is imperative to verify the binary's provenance before execution.
+## 3. Release asset verification
+
+The package workflow is configured to publish two DEB files, two RPM files, two
+APK files, one FreeBSD package and `SHA256SUMS.txt`. The release process may also
+publish a source dependency SBOM and GitHub artifact attestations. Never infer
+that an item exists from this page; inspect the assets attached to the exact
+release.
+
+For a maintainer-approved laboratory candidate:
+
+1. Select exactly one package matching the operating system and architecture.
+2. Download that package and `SHA256SUMS.txt` from the same release.
+3. Confirm that the checksum manifest has exactly one record for the selected
+   filename.
+4. Verify the record before inspecting or installing the package.
+5. Verify an attestation only if that exact package has a published attestation.
+6. Stop if the version, architecture, checksum, attestation identity or asset
+   inventory differs from the approved release report.
+
+Do not use `apk --allow-untrusted`. Do not use `syswarden update` for this
+baseline: the updater downloads packages without checking their release
+checksum or signature, uses fixed temporary filenames, and chooses amd64 or
+x86_64 DEB/RPM assets even on other architectures.
+
+## 4. Source build without installation
+
+Building is the only non-installing procedure in this tutorial. It requires the
+Go version declared by the workflows, the native build prerequisites checked by
+`build.ps1`, and PowerShell. The Lot 0 environment uses the official PowerShell
+7.6.4 release.
 
 ```bash
-# 1. Fetch the latest release version automatically
-VERSION=$(curl -s https://api.github.com/repos/duggytuxy/syswarden/releases/latest | grep -oP '"tag_name": "\K(.*)(?=")')
-
-# 2. Download the release bundle
-wget https://github.com/duggytuxy/syswarden/releases/download/${VERSION}/syswarden-release.tar.gz
-
-# 3. Verify the cryptographic attestation using the official GitHub CLI
-gh attestation verify syswarden-release.tar.gz --owner duggytuxy
-
-# 4. If the verification is successful (exit code 0), extract the bundle and deploy
-tar -xzf syswarden-release.tar.gz
+pwsh -File ./build.ps1
 ```
 
-## Unattended Installation & Configuration (CI/CD / Ansible)
+The script builds CLI, core and TUI binaries for linux/amd64, linux/arm64 and
+freebsd/amd64. A successful cross-build does not show that the binary starts on
+the target or that its package paths are correct.
 
-You can bypass interactive installation prompts by providing a configuration file in TOML format. This is perfect for fleet management or Terraform cloud-init deployments. SysWarden v3 utilizes a modular architecture located at `/etc/syswarden/config/modules/` (from `00-core.toml` to `99-user.toml`). You can provide a unified master file that SysWarden will automatically parse.
+## 5. Package installation warning
+
+The current package post-install script runs `syswarden-cli install`
+automatically. That pipeline may:
+
+- install operating-system dependencies;
+- modify SSH and host hardening;
+- replace or reconfigure firewall services;
+- download threat-intelligence feeds;
+- create scheduled jobs;
+- generate configuration and Web-TUI credentials;
+- enable `syswarden-core`, `syswarden-firewall` and `syswarden-webtui` services;
+- listen for Web-TUI traffic on all interfaces; and
+- restart services.
+
+Because those changes occur during package installation, there is no general
+remote-host install command in this baseline tutorial. Use the approved VM
+lifecycle harness and inspect the package scripts before proceeding. Do not run
+`syswarden install` again after package installation unless a reviewed test
+case explicitly requires it.
+
+## 6. Configuration layout
+
+The current modular configuration consists of:
+
+- `/etc/syswarden/config/config.toml`;
+- `/etc/syswarden/config/modules/00-core.toml`;
+- `/etc/syswarden/config/modules/10-network.toml`;
+- `/etc/syswarden/config/modules/20-security.toml`;
+- `/etc/syswarden/config/modules/30-waap.toml`;
+- `/etc/syswarden/config/modules/40-integrations.toml`; and
+- `/etc/syswarden/config/modules/99-user.toml`.
+
+Files are merged in lexical order. Keep operator overrides in `99-user.toml`.
+Back up the entire configuration directory before using the interactive editor:
+
+```bash
+sudo syswarden config
+```
+
+A small parseable override example is:
 
 ```toml
-# Complete configuration example (e.g., custom-config.toml)
-
 [core]
-profile_name = "Production-Node-01"
-enterprise_mode = false
 ssh_port = "22"
-firewall_backend = "nftables"
-hardening_enabled = false
-cis_l2_hardening = true
-secure_wipe_conf = true
 
-[network]
-whitelist_infra = true
-whitelist_ips = ["192.168.1.50", "203.0.113.10"]
-
-[network.wireguard]
-enabled = true
-port = "51820"
-subnet = "10.66.66.0/24"
-
-[network.blocklists]
-list_choice = "1"
-custom_url = ""
-custom_url_ipv6 = ""
-custom_hash_ipv6 = ""
-
-[network.geo]
-enabled = false
-blocked_countries = ["ru", "cn", "kp", "ir"]
-allowed_countries = []
-
-[network.asn]
-enabled = true
-blocked_asns = ["AS30823", "AS210644"]
-allowed_asns = []
-
-[security.l2]
-enable_l2 = true
-arp_protect = true
-lan_mode = false
-
-[security]
-honeyports = ["6379", "3306"]
+[waap]
+enforcement_mode = "audit"
+bruteforce_logs = "/var/log/nginx/access.log"
+bruteforce_threshold = 5
+bruteforce_window_seconds = 60
 
 [integrations.ha]
-enabled = true
-peer_ips = ["10.0.0.2"]
+enabled = false
+peer_ips = []
 peer_port = 62026
+token = ""
 
-[integrations.siem]
+[user]
+webtui_password = ""
+```
+
+The `audit` WAAP mode records simulated bans instead of intentionally applying
+them. It still reads application logs and can expose sensitive payloads in local
+telemetry, so log access and retention need review.
+
+## 7. Applying an existing configuration
+
+`syswarden reload` is not a connection-preserving transaction. It reapplies
+firewall policies, configures WireGuard and log forwarding, repairs feed and HA
+cron entries, and normally restarts `syswarden-core.service`. An error can leave
+the host in a different state.
+
+Before a laboratory reload:
+
+```bash
+sudo cp -a /etc/syswarden /root/syswarden-preflight/etc-syswarden.before-reload
+sudo nft list ruleset > /root/syswarden-preflight/nftables.before-reload
+sudo syswarden reload
+```
+
+Verify connectivity from the console, inspect the active ruleset and confirm
+the services after the command. Restore the VM snapshot if firewall or network
+state differs unexpectedly; do not rely on a second reload as a recovery plan.
+
+## 8. User interfaces and ports
+
+The local dashboard opens no network listener:
+
+```bash
+sudo syswarden tui
+```
+
+The Web-TUI is a separate HTTPS/WebSocket service. Its command default is
+`0.0.0.0:62027`. It generates an in-memory self-signed certificate and accepts
+a shared token through Basic authentication, a cookie or a legacy URL query
+parameter. Prefer a loopback or management-network bind in a laboratory:
+
+```bash
+sudo syswarden web-tui --bind 127.0.0.1:62027 --token REPLACE_WITH_A_RANDOM_LAB_TOKEN
+```
+
+Do not place the token in a URL, shell history or log. The generated service
+currently starts the default bind rather than the example override, so review
+and isolate the service before enabling it.
+
+## 9. High availability
+
+HA is optional. Its default API port is TCP `62026`, and the installer schedules
+a one-way `ha-sync` push every 30 minutes. The server creates a self-signed TLS
+certificate on startup. The current CLI client disables certificate
+verification. An empty token selects a legacy IP-only authentication mode.
+
+Laboratory configuration example:
+
+```toml
+[integrations.ha]
 enabled = true
-ip = "192.168.1.100"
-port = "514"
-protocol = "udp"
-tls_ca = "/etc/ssl/certs/siem.pem"
-
-[integrations.abuseipdb]
-enabled = true
-api_key = "your_80_char_api_key_here"
+peer_ips = ["192.0.2.11"]
+peer_port = 62026
+token = "REPLACE_WITH_A_RANDOM_SHARED_LAB_TOKEN"
 ```
 
-Pass the file as an argument to the CLI:
+After both peers have isolated management connectivity and matching tokens,
+missing local blocklist entries can be pushed to the configured peer:
 
 ```bash
-syswarden install --config /path/to/custom-config.toml
+sudo syswarden ha-sync
 ```
 
-## Enterprise Telemetry Dashboard Access
+This command does not pull peer-only entries back to the local node. Verify both
+list files and kernel sets on both nodes. The current clients do not have bounded
+request timeouts, and HA unban requests omit the bearer token. Mixed-version
+recovery is therefore not release-qualified.
 
-SysWarden v2.00.0 introduces two distinct Terminal User Interfaces (TUI) for real-time observability of the system daemon (`syswarden-core`) and WAF. The primary dashboard is fully responsive, geometrically perfect, and Profile-Aware, ensuring that the **Profile Name** (`Production-Node-01`) is always prominently displayed to prevent administrative errors. Additionally, the WAF L7 bans timeline dynamically synchronizes with your local system time over a rolling 24-hour window.
+## 10. SIEM and webhook limitations
 
-```bash
-# Launch the main interactive terminal dashboard
-syswarden tui
+SIEM forwarding writes an rsyslog configuration. UDP and cleartext TCP modes
+exist. When a CA path is supplied, the current template still selects anonymous
+TLS authentication, so it does not authenticate the receiving SIEM identity.
 
-# Display real-time security alerts and blocked attacks
-syswarden alerts
-```
-
-## CLI Orchestration Commands
-
-> [!NOTE]
-> All actions are now centralized in the single `syswarden` Go binary.
-
-```bash
-# Refresh Threat Intelligence feeds (IPv4/IPv6 blocklists, GeoIP, ASN tables)
-syswarden update-feeds
-
-# Hot-reload the firewall backend and rules without dropping active connections
-syswarden reload
-
-# Add a trusted IP address or Subnet (CIDR) to bypass all overarching blocklists
-syswarden whitelist <IP/CIDR>
-
-# Permanently ban a specific malicious IP or Subnet across all ports
-syswarden block <IP/CIDR>
-
-# Remove an IP or Subnet from the blocklist
-syswarden unblock <IP/CIDR>
-
-# Remove an IP or Subnet from the whitelist
-syswarden unwhitelist <IP/CIDR>
-
-# Display current high-availability synchronization status
-syswarden ha-sync
-```
-
-## Day 2 Operations: Real-time Rules & Exceptions
-
-The `syswarden` binary provides state-aware control over your firewall rules. It strictly synchronizes the local configuration files, the Netfilter/nftables memory, and the Fail2ban jails simultaneously.
-
-```bash
-# 1. Global Diagnostic (Checks Kernel rules, states, and configurations)
-syswarden check <IP>
-
-# 2. Absolute VIP Whitelist (Bypasses all drops at hardware/L3 level)
-syswarden whitelist <IP/CIDR>
-
-# 3. Add Infrastructure IP addresses to selectively bypass blocklists
-syswarden infra <IP>
-
-# 4. Cloaked SSH Bypass (Allows a specific IP to dynamically bypass the VPN Guillotine/SSH drop)
-syswarden allow-ssh <IP> <PORT>
-syswarden revoke-ssh <IP>
-
-# 5. List all manual overrides and persistent memory rules
-syswarden list
-```
-
-## Compliance & Security Audit (`syswarden audit`)
-
-A standalone Purple Team compliance subcommand to verify DevSecOps locks post-installation. It automatically runs phases corresponding to OS Hardening, Log Routing, Threat Intelligence, Telemetry, and Default-Deny remote access checks.
-
-```bash
-syswarden audit
-```
-
-> [!NOTE]
-> The audit tool interacts directly with the `syswarden-core` daemon via Unix Domain Sockets to validate idempotency and system integrity without shell-outs.
-
-## Native Autocompletion (TAB)
-
-SysWarden CLI is built with `cobra` and natively supports shell auto-completion for `bash`, `zsh`, `fish`, and `powershell`.
-When installing SysWarden via `.deb` or `.rpm` packages, the completion script is automatically generated and placed into `/etc/bash_completion.d/syswarden`.
-
-You can simply type `sudo syswarden ` and press `<TAB>` to see all available commands and flags.
-
-## Replacing Fail2ban (Native WAAP L7 Engine)
-
-Starting with v2.01.0, SysWarden completely replaces Fail2ban. It autonomously tails your application logs (Traefik, Nginx, Apache) in a lightweight asynchronous Goroutine, parsing for HTTP 401/403/404 errors.
-
-To enable it, we strongly recommend reading the `syswarden manual` to master the architecture, then simply edit your configuration using `syswarden config` and fill in the following variables:
+Webhook URLs are used as operator-supplied destinations without a complete
+private-network destination policy. Use only a dedicated laboratory endpoint
+and avoid credentials in documentation. For example:
 
 ```toml
-[waap]
-# Space-separated list of application access logs to tail
-bruteforce_logs = "/var/log/traefik/access.log /var/log/nginx/*.log"
-# Number of authentication failures allowed before ban
-bruteforce_threshold = 5
-# Sliding window in seconds for the threshold
-bruteforce_window_seconds = 60
+[integrations.webhooks]
+enabled = false
+discord_url = "https://example.invalid/discord-webhook"
+teams_url = "https://example.invalid/teams-webhook"
+slack_url = "https://example.invalid/slack-webhook"
 ```
 
-Once configured, run `syswarden reload` or `syswarden install`. You can safely uninstall Fail2ban (`apt-get purge fail2ban`) as SysWarden natively tracks these attacks in-memory without any OS resource bloat.
+## 11. Command inventory
 
-> [!TIP]
-> **Pro Tip (Zero-Config WAAP Auto-Discovery)**: 
-> By default, `bruteforce_logs` is set to `"auto"`. SysWarden will intelligently scan your server and automatically monitor Nginx, Apache, Caddy, Traefik, or Lighttpd logs if they exist.
-> If you prefer manual configuration, you can specify exact paths separated by a **space** (e.g. `/path/to/nginx.log /path/to/apache.log`), or use the **wildcard `*`** (e.g. `/var/log/nginx/*.log`).
-> If left empty (`""`), the WAAP (L7) engine sleeps completely (0% CPU usage).
+Use `syswarden --help` and command-specific help for argument and flag details.
+The current source commands are:
 
-## Layer 2 Protection (Anti-ARP Flooding)
+| Command | Current purpose or warning |
+| :--- | :--- |
+| `alerts` | Display alert streams |
+| `allow-ssh` | Add an SSH exception; kernel port behavior still needs a privileged contract test |
+| `audit` | Run a local operational diagnostic, not a regulatory assessment |
+| `block` / `unblock` | Change the persistent block registry |
+| `check` | Inspect one address |
+| `config` / `config-get` | Edit or read modular configuration |
+| `ha-sync` | Push missing local blocklist entries to configured peers |
+| `install` | Run the host-mutating installation pipeline |
+| `list` | Display manual registries |
+| `manual` | Display the embedded operator reference |
+| `migrate-config` | Convert a legacy flat configuration |
+| `reload` | Reapply policy and normally restart the core |
+| `revoke-ssh` | Remove an SSH exception |
+| `tui` | Launch the local terminal dashboard |
+| `uninstall` | Delete services, rules, configuration, state and logs |
+| `unwhitelist` / `whitelist` | Change the persistent whitelist |
+| `update` | Run the unverified legacy updater; do not use for this baseline |
+| `update-feeds` | Download feeds and reapply policy |
+| `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request a `syswarden-webtui.service` restart. `--rotate` persists a replacement and requests the same restart; if it fails, a running Web-TUI process may continue accepting the previous token. |
+| `web-tui` | Start the network-facing dashboard |
+| `whitelist-infra` | Detect and add local infrastructure addresses |
 
-Starting with v2.01.11, SysWarden offers robust OSI Layer 2 protection to secure virtual instances (Docker, Proxmox) and physical LAN environments. This natively operates via `nftables` using the `netdev` and `arp` families.
+There is no `enroll` command.
 
-```toml
-[security.l2]
-# Enable OSI Layer 2 ARP Spoofing Prevention
-enable_l2 = true
-
-# Activate strict ARP Flooding protection (Limits ARP requests to 10/second to prevent network poisoning without breaking HA/VRRP)
-arp_protect = true
-```
-
-## Local LAN Mode (Air-Gapped / Zero-Trust)
-
-If SysWarden is installed on a strictly internal, non-exposed server (e.g., inside a private VLAN without NAT Port-Forwarding), you can explicitly enable LAN Mode.
-
-```toml
-[security.l2]
-lan_mode = true
-
-[network.blocklists]
-# If you have a custom blocklist hosted internally:
-list_choice = "3"
-custom_url = "https://your-internal-server.local/custom_blocklist.txt"
-custom_url_ipv6 = "https://your-internal-server.local/custom_blocklist_ipv6.txt"
-custom_hash_ipv6 = "sha256:abcd..."
-```
-
-When enabled, SysWarden intelligently skips the massive downloads of public OSINT blocklists (Data-Shield, GeoIP, ASN) to heavily conserve RAM and Bandwidth. It will strictly focus on internal Zero-Trust defenses: Advanced WAAP (L7) monitoring (SQLi, XSS, Brute-force), ARP protections (L2), and processing your Custom IP Lists (defined via the `custom_url` and `custom_url_ipv6` above).
-
-## Insider Threat Detection (Shadow Mode & Honeyports)
-
-Starting with v3.20.0, SysWarden introduces **Shadow Mode** and **Honeyports** for zero-trust internal network defense.
-
-**1. Shadow Mode**
-When a whitelisted infrastructure IP or an administrator triggers a WAAP (L7) rule or hits a Honeyport (e.g., trying an RCE or brute-force), SysWarden intelligently prevents locking them out. Instead of an `L3 DROP`, it triggers a `SHADOW-ALERT`. 
-- **Effect**: Service continues without interruption.
-- **Observability**: SOC immediately receives a highly visible notification (Slack, Discord, Teams) and the alert flashes **ORANGE** in `syswarden tui`.
-
-**2. Honeyports (L3 Lures)**
-Deploy fake, non-existent ports directly in the kernel firewall to trap internal scanners. 
-
-```toml
-[security]
-# Comma-separated list of decoy ports to trap attackers
-honeyports = ["6379", "27017", "3306"]
-```
-Any external connection to these ports instantly results in an IP ban. Internal whitelisted IPs trigger a Shadow Alert.
-
-## Uninstallation (Scorched Earth)
-
-Securely teardown all iptables/nftables drops, Fail2ban jails, UI Dashboards, SQLite databases, Cron jobs, and IP datasets.
-
-> [!CAUTION]
-> This is a true Scorched Earth uninstallation. It actively flushes systemd journals and log files to prevent Ghost IPs from resurrecting during future installations, while explicitly protecting your Wazuh Agents and custom WireGuard configurations.
+## 12. Audit and removal
 
 ```bash
-syswarden uninstall
+sudo syswarden audit
 ```
+
+The audit command checks local services, files, logs and firewall observations.
+Its output is an operational diagnostic and is not an ISO 27001, NIS2, CRA or
+CIS certification.
+
+`syswarden uninstall` deletes `/etc/syswarden`, state, logs, services and
+SysWarden firewall tables. It also removes selected hardening files and does not
+restore every earlier host setting. Do not execute it without an approved
+backup, snapshot, console and data-retention decision. Restoring the VM snapshot
+is the documented recovery method for this baseline.
