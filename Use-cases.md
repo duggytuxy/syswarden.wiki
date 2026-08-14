@@ -143,10 +143,11 @@ the peer's list and kernel set. A peer-only address is not pulled back to the
 local node. The automatic path runs the same one-way push every 30 minutes; it
 is not immediate event delivery or bidirectional reconciliation.
 
-**Known limits:** the client disables certificate verification, empty tokens
-enable legacy IP-only mode, clients lack bounded request timeouts, and unban
-requests omit the bearer token. Do not classify this as mutually authenticated
-HA.
+**Known limits:** the separate `syswarden ha-sync` client disables peer
+certificate verification. The native TUI verifies peer certificates, but this
+scenario does not exercise that client. Empty tokens enable legacy IP-only
+mode, `ha-sync` lacks a bounded request timeout, and unban requests omit the
+bearer token. Do not classify this as mutually authenticated HA.
 
 **Rollback:** disable HA on both snapshots and restore the saved lists and VM
 state. Do not use an HA unban as the only recovery mechanism.

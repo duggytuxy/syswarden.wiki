@@ -195,9 +195,22 @@ and isolate the service before enabling it.
 ## 9. High availability
 
 HA is optional. Its default API port is TCP `62026`, and the installer schedules
-a one-way `ha-sync` push every 30 minutes. The server creates a self-signed TLS
-certificate on startup. The current CLI client disables certificate
-verification. An empty token selects a legacy IP-only authentication mode.
+a one-way `ha-sync` push every 30 minutes. The HA API requires TLS 1.3 and uses
+a persistent self-signed identity. On its first enabled start, it creates
+`/var/lib/syswarden/ha/server.crt` and `/var/lib/syswarden/ha/server.key`, then
+reuses that identity across restarts. The generated certificate is valid for
+one year. Replace the certificate and key during a controlled maintenance
+window before expiry, then redistribute only the new `server.crt`. Never copy
+`server.key` to a client.
+
+The native TUI verifies HA peer certificates. It uses `/etc/syswarden/ha-ca.pem`
+when that bundle exists and otherwise uses the system trust roots. For the
+default self-signed deployment, transfer each peer's public `server.crt` through
+a trusted out-of-band channel, verify its fingerprint, and add it to the TUI
+host's bundle. Restart the native TUI after trust changes. The peer address must
+match a DNS name or IP address in the certificate. The separate
+`syswarden ha-sync` client still disables peer certificate verification. An
+empty token selects a legacy IP-only authentication mode.
 
 Laboratory configuration example:
 
@@ -217,9 +230,9 @@ sudo syswarden ha-sync
 ```
 
 This command does not pull peer-only entries back to the local node. Verify both
-list files and kernel sets on both nodes. The current clients do not have bounded
-request timeouts, and HA unban requests omit the bearer token. Mixed-version
-recovery is therefore not release-qualified.
+list files and kernel sets on both nodes. The separate `ha-sync` and unban HTTP
+clients lack bounded request timeouts, and HA unban requests omit the bearer
+token. Mixed-version recovery is therefore not release-qualified.
 
 ## 10. SIEM and webhook limitations
 
