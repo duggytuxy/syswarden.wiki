@@ -1,7 +1,7 @@
 # BunkerWeb Integration
 
 > Status: Version-specific
-> Documentation baseline: v4.02.9
+> Documentation baseline: v4.02.11
 
 This page describes the SysWarden side of the planned BunkerWeb plugin
 integration. It does not claim that a particular plugin release has completed
@@ -25,64 +25,20 @@ forwarded traffic to containers, not only traffic addressed to the host.
 The plugin uses only the HTTPS HA API. It must not edit
 `/etc/syswarden/lists`, invoke `syswarden-cli`, or access a SysWarden socket.
 
-```mermaid
-flowchart LR
-    accTitle: BunkerWeb and SysWarden security flow
-    accDescr: Client traffic crosses the SysWarden nftables forward protection before BunkerWeb. The BunkerWeb scheduler sends source-owned temporary bans directly to every configured peer, while SysWarden nodes continue their authenticated durable synchronization whether the partner integration is disabled or enabled.
+[![SysWarden and BunkerWeb authenticated Layer 7 ban integration contract](https://raw.githubusercontent.com/duggytuxy/syswarden/main/assets/syswarden_bunkerweb_integration.svg)](https://raw.githubusercontent.com/duggytuxy/syswarden/main/assets/syswarden_bunkerweb_integration.svg)
 
-    client(["Client traffic"])
-
-    subgraph host["Protected host: data plane"]
-        direction TB
-        nft{"nftables<br/>input + docker_protect forward"}
-        drop["Kernel drop"]
-        bunker["BunkerWeb Layer 7<br/>partner component"]
-        service["BunkerWeb-protected upstream"]
-        sets[("Verified dynamic<br/>kernel sets")]
-        nft -->|"banned source or destination"| drop
-        nft -->|"allowed"| bunker
-        bunker -->|"allowed"| service
-        sets -->|"referenced by rules"| nft
-    end
-
-    subgraph control["SysWarden control plane"]
-        direction TB
-        api["HA API :62026<br/>TLS 1.3 + bearer<br/>IP/CIDR peer scope"]
-        state[("Durable lists +<br/>source-owned TTL ledger")]
-        gate{"integrations.bunkerweb.enabled?"}
-        extensions["TTL, batch and<br/>provenance extensions"]
-        reject["Reject enriched mutation<br/>durable node HA unchanged"]
-        api <-->|"durable mutations + authenticated reads"| state
-        state --> sets
-        api -->|"enriched mutation only"| gate
-        gate -->|"true"| extensions
-        gate -->|"false"| reject
-        extensions --> state
-    end
-
-    subgraph partner["BunkerWeb plugin plane"]
-        direction TB
-        scheduler["Scheduler<br/>isolated per peer"]
-        cache[("Last valid Layer 7<br/>lists and UI state")]
-        scheduler <--> cache
-    end
-
-    peer["Other SysWarden node HA API<br/>durable always; enriched only<br/>with advertised capabilities"]
-    client --> nft
-    bunker -.->|"temporary Layer 7 ban"| scheduler
-    scheduler -->|"temporary ban: direct peer A<br/>POST / DELETE, max 500"| api
-    scheduler -.->|"same source-owned ban:<br/>direct peer B"| peer
-    api -->|"bounded authenticated reads"| scheduler
-    peer <-->|"durable IP/CIDR and L7/WAAP lists<br/>two scheduled pushes, gate false or true"| api
-
-```
+In the "Protected host: data plane", client traffic reaches nftables before
+BunkerWeb. The A-to-B and B-to-A arrows represent two scheduled pushes, gate
+false or true, rather than a continuously open synchronization session.
+Source-owned temporary bans are sent directly by the scheduler to each peer;
+SysWarden nodes do not relay them.
 
 The final `false` branch means only that secure SysWarden node-to-node HA stays
 available; it does not route partner requests through the other node.
 
 ## Prerequisites
 
-- SysWarden v4.02.9 or later on the participating host.
+- SysWarden v4.02.11 or later on the participating host.
 - A compatible BunkerWeb plugin release.
 - Console or out-of-band access before changing firewall or HA settings.
 - TCP `62026` reachability on a dedicated management or container network.
@@ -303,6 +259,6 @@ listener and active firewall state.
 
 ## Deliberately deferred capabilities
 
-v4.02.9 does not expose remote whitelist writes or per-client scoped tokens.
+v4.02.11 does not expose remote whitelist writes or per-client scoped tokens.
 The shared HA token authorizes the existing routes and must be protected as a
 secret. Those features require a separate privilege model and release review.

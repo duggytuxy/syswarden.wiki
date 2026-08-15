@@ -1,7 +1,7 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.02.9
+> Documentation baseline: v4.02.11
 
 These scenarios are laboratory procedures, not protection claims. Every case
 states its platform boundary, prerequisites, known limits, verification and
@@ -91,8 +91,9 @@ was enabled.
 
 ## 4. Exercise a manual block in a disposable VM
 
-**Platform boundary:** Linux nftables laboratory VM. FreeBSD is excluded by the
-current package/runtime path blocker.
+**Platform boundary:** disposable Linux nftables or FreeBSD PF laboratory VM.
+On FreeBSD, start with PF disabled and an empty live ruleset unless exercising
+the separately byte-bound historical v4.02.8 transition.
 
 **Prerequisites:** console access, saved ruleset, a documentation-only test
 address that is not used for administration, and a second session that can
@@ -221,10 +222,10 @@ the VM snapshot.
 The following scenarios are intentionally not presented as deployable for this
 baseline:
 
-- Alpine installation, because the current binaries require the glibc
-  interpreter;
-- FreeBSD installation, jails, PF edge routing or storage protection, because
-  package and runtime paths disagree and native lifecycle gates have not passed;
+- any package artifact that has not passed the exact protected v4.02.11
+  lifecycle for its operating system and architecture;
+- FreeBSD coexistence with an arbitrary pre-existing PF policy, jails, PF edge
+  routing or storage protection beyond the bounded fresh-host contract;
 - strict GeoIP or ASN allow mode on a remotely administered host, because a
   privileged lockout and rollback test is required;
 - port-specific global whitelist or SSH bypass behavior, because a privileged
@@ -233,9 +234,12 @@ baseline:
   notification evidence is incomplete;
 - replacement of an existing inline WAF or Fail2ban deployment, because
   SysWarden's log-driven behavior is not equivalent to every existing policy;
-- automatic update from historical v4.02.8, because that binary predates the embedded
-  Ed25519 trust root and its first transition to v4.02.9 must be performed with
-  the separately verified manual package procedure; and
+- automatic update from historical v4.02.8, because that binary predates the
+  embedded Ed25519 trust root and its first transition to v4.02.11 must be
+  performed with the separately verified manual package procedure;
+- disabling the package-managed Web-TUI by configuration, because the future
+  `[webtui] enabled = false` switch and conditional TCP 62027 ownership remain
+  Lot 2 work; and
 - destructive removal, because the uninstall path deletes configuration, data,
   logs and firewall state and is not a host rollback.
 

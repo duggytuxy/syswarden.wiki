@@ -1,9 +1,9 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.02.9
+> Documentation baseline: v4.02.11
 
-This wiki describes the behavior found in the v4.02.9 source tree. It does not
+This wiki describes the behavior found in the v4.02.11 source tree. It does not
 classify a target as supported merely because a binary or package recipe can be
 built. Installation, upgrade, restart and rollback evidence is required for
 each operating-system and architecture combination.
@@ -49,16 +49,18 @@ node-to-node HA.
 
 | Target | Current evidence | Status for this baseline |
 | :--- | :--- | :--- |
-| Linux amd64 | Compile, unit tests, command snapshots and rule golden files | Privileged VM lifecycle validation is incomplete |
-| Linux arm64 | Cross-build and package-recipe validation | Native lifecycle validation is incomplete |
-| Debian/Ubuntu DEB | amd64 and arm64 recipes | Laboratory evaluation only until a complete lifecycle gate passes |
-| RHEL-family RPM | x86_64 and aarch64 recipes | Laboratory evaluation only until a complete lifecycle gate passes |
-| Alpine APK | x86_64 and aarch64 recipes | Blocked: current binaries request the glibc interpreter and do not run on standard musl-only Alpine |
-| FreeBSD package | amd64 cross-build and recipe | Blocked: package and service/runtime paths disagree |
+| Linux amd64 | Native build, tests and package lifecycle contracts | Protected release qualification remains mandatory |
+| Linux arm64 | Cross-build, exact metadata and package lifecycle contracts | Protected binfmt lifecycle remains mandatory |
+| Debian/Ubuntu DEB | amd64 and arm64 package contents and scripts validated | Exact final lifecycle required before release |
+| RHEL-family RPM | x86_64 and aarch64 package contents and scripts validated | Exact final lifecycle required before release |
+| Alpine APK | Dedicated CGO-free static x86_64 and aarch64 binaries; amd64 executes on standard Alpine musl | Exact protected x86_64 and aarch64 lifecycle required before release |
+| FreeBSD package | Native `/usr/local` amd64 package, ABI 14, rc.d, PF and updater contracts | Exact protected VM lifecycle and signed updater transition required before release |
 
-Do not deploy the current Alpine or FreeBSD packages. For every other target,
-retain console access and a host snapshot because the current install and
-firewall paths can interrupt remote access.
+These rows describe a source candidate, not an already published Release.
+Retain console access and a host snapshot because installation and firewall
+changes can interrupt remote access. The future `[webtui] enabled = false`
+package switch is Lot 2; v4.02.11 keeps the current Web-TUI-enabled package
+behavior.
 
 ## Security and compliance language
 

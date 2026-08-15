@@ -1,7 +1,7 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.02.9
+> Documentation baseline: v4.02.11
 
 This tutorial is deliberately conservative. The current baseline does not have
 a completed privileged install, upgrade and rollback matrix. Perform evaluation
@@ -10,12 +10,12 @@ snapshot. Do not start on a remote-only or critical host.
 
 ## 1. Target decision
 
-| Package family | Architectures produced by the workflow | Decision for v4.02.9 |
+| Package family | Architectures produced by the workflow | Decision for v4.02.11 |
 | :--- | :--- | :--- |
-| DEB | amd64, arm64 | Laboratory evaluation after inspecting the exact release assets |
-| RPM | x86_64, aarch64 | Laboratory evaluation after inspecting the exact release assets |
-| APK | x86_64, aarch64 | Do not install: current binaries require glibc, while standard Alpine is musl-based |
-| FreeBSD package | amd64 | Do not install: the package uses `/usr/local/syswarden/bin`, but current runtime/service code still references `/opt/syswarden` |
+| DEB | amd64, arm64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
+| RPM | x86_64, aarch64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
+| APK | x86_64, aarch64 | Dedicated CGO-free static binaries; amd64 executes on standard Alpine musl; exact protected lifecycle still required |
+| FreeBSD package | amd64 | ABI 14, native `/usr/local`, rc.d, PF and updater contracts; exact protected VM lifecycle still required |
 
 Distribution names and package metadata are not lifecycle evidence. A target
 becomes release-qualified only after installation, service start, firewall
@@ -66,14 +66,173 @@ For a maintainer-approved laboratory candidate:
 6. Stop if the version, architecture, checksum, attestation identity or asset
    inventory differs from the approved release report.
 
-Do not install the current Alpine package manually with
-`apk --allow-untrusted`. Starting with v4.02.9, `syswarden update` requires the
-canonical `syswarden-update-manifest-v1.json` and detached Ed25519 signature,
-then verifies platform metadata, size and SHA-256 again immediately before the
-package manager. It uses a private temporary workspace. The historical v4.02.8
-binary predates the embedded trust root, so the first upgrade
-from historical v4.02.8 to v4.02.9 must use the separately verified manual
-package procedure approved for that release.
+Never install an unverified Alpine download with `apk --allow-untrusted`.
+Starting with the historical signed-protocol floor v4.02.9, `syswarden update` requires the canonical
+`syswarden-update-manifest-v1.json` and detached Ed25519 signature, then verifies
+platform metadata, size and SHA-256 again immediately before the package
+manager. It uses a private temporary workspace. The historical v4.02.8 binary
+predates the embedded trust root, so its first hop to v4.02.11 must use the
+separately verified manual package procedure.
+
+For the first FreeBSD hop, install the standalone TXZ prerequisites before the
+package itself:
+
+```sh
+pkg install -y curl jq libqrencode rsyslog wireguard-tools
+pkg add -f ./syswarden-4.02.11.txz
+```
+
+Run `pkg add -f` only after matching the package against the exact
+`SHA256SUMS.txt` entry from the same Release. Starting from an installed
+v4.02.11, the signed updater supports FreeBSD amd64 through native `pkg`.
+
+### Install the latest verified Release
+
+The procedure below downloads exactly one package for the detected operating
+system and architecture. Use it only after that tag is visible in GitHub
+Releases and the release qualification is complete. For the first hop from
+historical v4.02.8, run it as
+`VERSION=v4.02.11 sh ./install-release.sh` after saving the block as
+`install-release.sh`; leaving `VERSION` unset selects the latest published
+Release automatically.
+
+```sh
+#!/bin/sh
+set -eu
+
+fetch_stdout() {
+    url=$1
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "$url"
+    elif command -v fetch >/dev/null 2>&1; then
+        fetch -qo - "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO- "$url"
+    else
+        echo "curl, fetch or wget is required" >&2
+        exit 1
+    fi
+}
+
+download_file() {
+    url=$1
+    destination=$2
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --retry 3 -o "$destination" "$url"
+    elif command -v fetch >/dev/null 2>&1; then
+        fetch -qo "$destination" "$url"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$destination" "$url"
+    else
+        echo "curl, fetch or wget is required" >&2
+        exit 1
+    fi
+}
+
+VERSION=${VERSION:-$(
+    fetch_stdout https://api.github.com/repos/duggytuxy/syswarden/releases/latest |
+        awk -F '"' '/"tag_name":/ { print $4; exit }'
+)}
+printf '%s\n' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]{2}\.[0-9]+$' || {
+    echo "invalid or missing release tag: $VERSION" >&2
+    exit 1
+}
+V_NUM=${VERSION#v}
+
+SYSTEM=$(uname -s)
+MACHINE=$(uname -m)
+case "$SYSTEM" in
+    Linux)
+        test -r /etc/os-release || {
+            echo "missing /etc/os-release" >&2
+            exit 1
+        }
+        OS_IDS=$(sed -n -e 's/^ID=//p' -e 's/^ID_LIKE=//p' /etc/os-release |
+            tr '\n' ' ' | tr -d "\"'")
+        case " $OS_IDS " in
+            *" alpine "*) FAMILY=apk ;;
+            *" debian "*|*" ubuntu "*) FAMILY=deb ;;
+            *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*) FAMILY=rpm ;;
+            *) echo "unsupported Linux family: ${OS_IDS:-unknown}" >&2; exit 1 ;;
+        esac
+        ;;
+    FreeBSD) FAMILY=txz ;;
+    *) echo "unsupported operating system: $SYSTEM" >&2; exit 1 ;;
+esac
+
+case "$FAMILY:$MACHINE" in
+    deb:x86_64|deb:amd64) PACKAGE="syswarden_${V_NUM}_amd64.deb" ;;
+    deb:aarch64|deb:arm64) PACKAGE="syswarden_${V_NUM}_arm64.deb" ;;
+    rpm:x86_64|rpm:amd64) PACKAGE="syswarden-${V_NUM}-1.x86_64.rpm" ;;
+    rpm:aarch64|rpm:arm64) PACKAGE="syswarden-${V_NUM}-1.aarch64.rpm" ;;
+    apk:x86_64|apk:amd64) PACKAGE="syswarden_${V_NUM}_x86_64.apk" ;;
+    apk:aarch64|apk:arm64) PACKAGE="syswarden_${V_NUM}_aarch64.apk" ;;
+    txz:amd64|txz:x86_64) PACKAGE="syswarden-${V_NUM}.txz" ;;
+    *) echo "unsupported architecture: $SYSTEM/$MACHINE" >&2; exit 1 ;;
+esac
+
+umask 077
+WORKDIR="syswarden-release-${VERSION}"
+mkdir "$WORKDIR"
+cd "$WORKDIR"
+BASE_URL="https://github.com/duggytuxy/syswarden/releases/download/${VERSION}"
+download_file "${BASE_URL}/${PACKAGE}" "$PACKAGE"
+download_file "${BASE_URL}/SHA256SUMS.txt" SHA256SUMS.txt
+
+MATCH_COUNT=$(awk -v file="$PACKAGE" '
+    $2 == file || $2 == ("*" file) { count++ }
+    END { print count + 0 }
+' SHA256SUMS.txt)
+test "$MATCH_COUNT" -eq 1 || {
+    echo "checksum manifest must contain exactly one entry for $PACKAGE" >&2
+    exit 1
+}
+EXPECTED=$(awk -v file="$PACKAGE" '
+    $2 == file || $2 == ("*" file) { print $1; exit }
+' SHA256SUMS.txt)
+if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL=$(sha256sum "$PACKAGE" | awk '{ print $1 }')
+else
+    ACTUAL=$(sha256 -q "$PACKAGE")
+fi
+test "$ACTUAL" = "$EXPECTED" || {
+    echo "SHA-256 verification failed for $PACKAGE" >&2
+    exit 1
+}
+echo "SHA-256 verified: $PACKAGE"
+
+if test "$(id -u)" -eq 0; then
+    ELEVATE=
+elif command -v sudo >/dev/null 2>&1; then
+    ELEVATE=sudo
+elif command -v doas >/dev/null 2>&1; then
+    ELEVATE=doas
+else
+    echo "run the installation step as root, with sudo or with doas" >&2
+    exit 1
+fi
+
+case "$FAMILY" in
+    deb) $ELEVATE apt-get install -y "./$PACKAGE" ;;
+    rpm) $ELEVATE dnf install -y "./$PACKAGE" ;;
+    apk) $ELEVATE apk add --allow-untrusted "./$PACKAGE" ;;
+    txz)
+        $ELEVATE pkg install -y curl jq libqrencode rsyslog wireguard-tools
+        $ELEVATE pkg add -f "./$PACKAGE"
+        ;;
+esac
+```
+
+The checksum must pass before `apk --allow-untrusted` is reached. The package
+post-install hook performs the initial `syswarden install`. Review the manual
+and configuration afterward; rerun the installation command only when you
+intend to reapply the configured host controls:
+
+```sh
+sudo syswarden manual
+sudo syswarden config
+sudo syswarden install
+```
 
 ## 4. Source build without installation
 
@@ -292,9 +451,9 @@ The current source commands are:
 | `tui` | Launch the local terminal dashboard |
 | `uninstall` | Delete services, rules, configuration, state and logs |
 | `unwhitelist` / `whitelist` | Change the persistent whitelist |
-| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.9 remains manual |
+| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.11 remains manual, then signed FreeBSD amd64 updates are supported |
 | `update-feeds` | Download feeds and reapply policy |
-| `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request a `syswarden-webtui.service` restart. `--rotate` persists a replacement and requests the same restart; if it fails, a running Web-TUI process may continue accepting the previous token. |
+| `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request the platform service restart. `--rotate` persists a replacement; a restart failure returns a nonzero partial-state error. |
 | `web-tui` | Start the network-facing dashboard |
 | `whitelist-infra` | Detect and add local infrastructure addresses |
 
@@ -315,3 +474,8 @@ SysWarden firewall tables. It also removes selected hardening files and does not
 restore every earlier host setting. Do not execute it without an approved
 backup, snapshot, console and data-retention decision. Restoring the VM snapshot
 is the documented recovery method for this baseline.
+
+On FreeBSD, use `syswarden uninstall` rather than raw `pkg delete`. The package
+manager can remove the payload even when a pre-deinstall recovery script exits
+nonzero, and `pkg delete -D` skips package scripts entirely. Neither raw command
+proves that PF and other package-owned host state were restored.
