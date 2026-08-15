@@ -1,7 +1,7 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.02.8
+> Documentation baseline: v4.02.9
 
 This tutorial is deliberately conservative. The current baseline does not have
 a completed privileged install, upgrade and rollback matrix. Perform evaluation
@@ -10,7 +10,7 @@ snapshot. Do not start on a remote-only or critical host.
 
 ## 1. Target decision
 
-| Package family | Architectures produced by the workflow | Decision for v4.02.8 |
+| Package family | Architectures produced by the workflow | Decision for v4.02.9 |
 | :--- | :--- | :--- |
 | DEB | amd64, arm64 | Laboratory evaluation after inspecting the exact release assets |
 | RPM | x86_64, aarch64 | Laboratory evaluation after inspecting the exact release assets |
@@ -66,10 +66,14 @@ For a maintainer-approved laboratory candidate:
 6. Stop if the version, architecture, checksum, attestation identity or asset
    inventory differs from the approved release report.
 
-Do not use `apk --allow-untrusted`. Do not use `syswarden update` for this
-baseline: the updater downloads packages without checking their release
-checksum or signature, uses fixed temporary filenames, and chooses amd64 or
-x86_64 DEB/RPM assets even on other architectures.
+Do not install the current Alpine package manually with
+`apk --allow-untrusted`. Starting with v4.02.9, `syswarden update` requires the
+canonical `syswarden-update-manifest-v1.json` and detached Ed25519 signature,
+then verifies platform metadata, size and SHA-256 again immediately before the
+package manager. It uses a private temporary workspace. The historical v4.02.8
+binary predates the embedded trust root, so the first upgrade
+from historical v4.02.8 to v4.02.9 must use the separately verified manual
+package procedure approved for that release.
 
 ## 4. Source build without installation
 
@@ -144,6 +148,9 @@ peer_ips = []
 peer_port = 62026
 token = ""
 
+[integrations.bunkerweb]
+enabled = false
+
 [user]
 webtui_password = ""
 ```
@@ -154,10 +161,12 @@ telemetry, so log access and retention need review.
 
 ## 7. Applying an existing configuration
 
-`syswarden reload` is not a connection-preserving transaction. It reapplies
-firewall policies, configures WireGuard and log forwarding, repairs feed and HA
-cron entries, and normally restarts `syswarden-core.service`. An error can leave
-the host in a different state.
+`syswarden reload` validates the complete configuration before host mutation.
+On Linux, its nftables candidate is checked and committed atomically while
+preserving active dynamic bans; compatibility wrappers are idempotent and
+verified. WireGuard, log forwarding, scheduled jobs and service restarts remain
+separate host operations. A wrapper or later subsystem failure returns a
+non-zero status and does not justify printing or assuming full reload success.
 
 Before a laboratory reload:
 
@@ -203,14 +212,15 @@ one year. Replace the certificate and key during a controlled maintenance
 window before expiry, then redistribute only the new `server.crt`. Never copy
 `server.key` to a client.
 
-The native TUI verifies HA peer certificates. It uses `/etc/syswarden/ha-ca.pem`
-when that bundle exists and otherwise uses the system trust roots. For the
-default self-signed deployment, transfer each peer's public `server.crt` through
-a trusted out-of-band channel, verify its fingerprint, and add it to the TUI
-host's bundle. Restart the native TUI after trust changes. The peer address must
-match a DNS name or IP address in the certificate. The separate
-`syswarden ha-sync` client still disables peer certificate verification. An
-empty token selects a legacy IP-only authentication mode.
+The native TUI and `syswarden ha-sync` verify HA peer certificates. They use
+`/etc/syswarden/ha-ca.pem` as an exclusive trust pool when that bundle exists
+and otherwise use the system trust roots. For the default self-signed
+deployment, transfer each peer's public `server.crt` through a trusted
+out-of-band channel, verify its fingerprint, and add it to every client host's
+bundle. Restart the TUI and the next `ha-sync` process after trust changes. The
+peer address must match a DNS name or IP address in the certificate. A malformed
+explicit bundle fails closed. Every HA route requires the bearer token, and an
+empty token prevents the listener from starting.
 
 Laboratory configuration example:
 
@@ -220,6 +230,9 @@ enabled = true
 peer_ips = ["192.0.2.11"]
 peer_port = 62026
 token = "REPLACE_WITH_A_RANDOM_SHARED_LAB_TOKEN"
+
+[integrations.bunkerweb]
+enabled = false
 ```
 
 After both peers have isolated management connectivity and matching tokens,
@@ -229,10 +242,14 @@ missing local blocklist entries can be pushed to the configured peer:
 sudo syswarden ha-sync
 ```
 
-This command does not pull peer-only entries back to the local node. Verify both
-list files and kernel sets on both nodes. The separate `ha-sync` and unban HTTP
-clients lack bounded request timeouts, and HA unban requests omit the bearer
-token. Mixed-version recovery is therefore not release-qualified.
+One invocation pushes locally known durable IP and CIDR entries that are
+missing on the exact configured peer. Configure and schedule each node against
+the other for bidirectional exchange, and verify both list files and kernel
+sets. Requests use TLS 1.3, the bearer token, bounded timeouts and bounded
+retries. Disabling BunkerWeb leaves this authenticated node-to-node exchange
+available; it disables only the enriched partner TTL, batch and provenance
+contract. See [BunkerWeb integration](BunkerWeb-Integration) before enabling
+those extensions.
 
 ## 10. SIEM and webhook limitations
 
@@ -275,7 +292,7 @@ The current source commands are:
 | `tui` | Launch the local terminal dashboard |
 | `uninstall` | Delete services, rules, configuration, state and logs |
 | `unwhitelist` / `whitelist` | Change the persistent whitelist |
-| `update` | Run the unverified legacy updater; do not use for this baseline |
+| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.9 remains manual |
 | `update-feeds` | Download feeds and reapply policy |
 | `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request a `syswarden-webtui.service` restart. `--rotate` persists a replacement and requests the same restart; if it fails, a running Web-TUI process may continue accepting the previous token. |
 | `web-tui` | Start the network-facing dashboard |

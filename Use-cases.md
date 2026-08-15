@@ -1,7 +1,7 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.02.8
+> Documentation baseline: v4.02.9
 
 These scenarios are laboratory procedures, not protection claims. Every case
 states its platform boundary, prerequisites, known limits, verification and
@@ -107,20 +107,21 @@ sudo syswarden unblock 192.0.2.25
 **Expected observation:** the persistent list and relevant kernel set should
 change for the test address and return to their earlier state after unblocking.
 
-**Known limits:** some current manager paths can log success without a separate
-post-operation kernel proof. The `check` command is useful evidence but does not
-replace direct ruleset inspection in a lifecycle test.
+**Known limits:** the command and manager verify the requested state, but the
+`check` command still does not replace direct ruleset inspection in a complete
+privileged lifecycle test.
 
 **Rollback:** use the console to restore the saved ruleset or VM snapshot if the
 test affects any unrelated address or service.
 
-## 5. Test the scheduled one-way HA push
+## 5. Test secure HA with BunkerWeb disabled
 
 **Platform boundary:** two isolated Linux laboratory VMs using the same source
 version. Mixed-version promotion is excluded until its contract gate passes.
 
 **Prerequisites:** dedicated management addresses, TCP 62026 reachability,
-matching random bearer tokens, snapshots of both peers, and copied blocklists.
+matching random bearer tokens, snapshots of both peers, copied blocklists and
+an authenticated copy of each peer's public HA certificate.
 
 Example for each peer, with the other peer's documentation-only address:
 
@@ -130,7 +131,15 @@ enabled = true
 peer_ips = ["192.0.2.11"]
 peer_port = 62026
 token = "REPLACE_WITH_A_RANDOM_SHARED_LAB_TOKEN"
+
+[integrations.bunkerweb]
+enabled = false
 ```
+
+Install the peer certificates in `/etc/syswarden/ha-ca.pem` through a trusted
+out-of-band channel and verify their SHA-256 fingerprints. Configure each node
+with the other node's exact address; a CIDR is inbound-only and is not an
+outbound synchronization destination.
 
 After applying the configuration in the lab, push missing local entries:
 
@@ -138,16 +147,18 @@ After applying the configuration in the lab, push missing local entries:
 sudo syswarden ha-sync
 ```
 
-**Expected observation:** a local address absent from the peer can be added to
-the peer's list and kernel set. A peer-only address is not pulled back to the
-local node. The automatic path runs the same one-way push every 30 minutes; it
-is not immediate event delivery or bidirectional reconciliation.
+**Expected observation:** a local durable IP or CIDR absent from the peer is
+added to the peer's list and kernel set through TLS 1.3 and bearer
+authentication. Run or schedule the command on both nodes to prove A-to-B and
+B-to-A exchange, then remove a test entry and verify the authenticated
+withdrawal. Repeat with an entry produced by the local Layer 7 or WAAP path.
+The automatic path runs one bounded push per node every 30 minutes.
 
-**Known limits:** the separate `syswarden ha-sync` client disables peer
-certificate verification. The native TUI verifies peer certificates, but this
-scenario does not exercise that client. Empty tokens enable legacy IP-only
-mode, `ha-sync` lacks a bounded request timeout, and unban requests omit the
-bearer token. Do not classify this as mutually authenticated HA.
+**Known limits:** the shared bearer token is not mutual TLS and authorizes the
+existing HA routes. Mixed-version promotion remains a separate qualification
+decision. The `bunkerweb.enabled = false` gate intentionally removes partner
+TTL, batch and provenance capabilities while leaving this durable node-to-node
+contract operational.
 
 **Rollback:** disable HA on both snapshots and restore the saved lists and VM
 state. Do not use an HA unban as the only recovery mechanism.
@@ -222,8 +233,9 @@ baseline:
   notification evidence is incomplete;
 - replacement of an existing inline WAF or Fail2ban deployment, because
   SysWarden's log-driven behavior is not equivalent to every existing policy;
-- automatic update, because downloaded packages are not verified by the current
-  updater; and
+- automatic update from historical v4.02.8, because that binary predates the embedded
+  Ed25519 trust root and its first transition to v4.02.9 must be performed with
+  the separately verified manual package procedure; and
 - destructive removal, because the uninstall path deletes configuration, data,
   logs and firewall state and is not a host rollback.
 

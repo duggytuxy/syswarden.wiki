@@ -1,9 +1,9 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.02.8
+> Documentation baseline: v4.02.9
 
-This wiki describes the behavior found in the v4.02.8 source tree. It does not
+This wiki describes the behavior found in the v4.02.9 source tree. It does not
 classify a target as supported merely because a binary or package recipe can be
 built. Installation, upgrade, restart and rollback evidence is required for
 each operating-system and architecture combination.
@@ -14,6 +14,9 @@ each operating-system and architecture combination.
   target status, configuration, ports and lifecycle warnings.
 - [Use cases](Use-cases) provides bounded laboratory scenarios with explicit
   preconditions, risks, verification and rollback guidance.
+- [BunkerWeb integration](BunkerWeb-Integration) documents the authenticated
+  HA API contract for temporary Layer 7 bans, container traffic and partner
+  validation boundaries.
 - The [source README](https://github.com/duggytuxy/syswarden/blob/main/README.md)
   provides the repository-level status and security limitations.
 - The [security policy](https://github.com/duggytuxy/syswarden/blob/main/SECURITY.md)
@@ -36,6 +39,11 @@ The project contains three Go components:
 
 `syswarden web-tui` is a separate network service. It listens on
 `0.0.0.0:62027` by default and must not be confused with the local TUI.
+
+The optional BunkerWeb integration uses the TLS 1.3 HA API on port `62026`.
+It is disabled by default and does not require the Web-TUI, Docker socket or
+direct access to SysWarden files. Disabling BunkerWeb does not disable secure
+node-to-node HA.
 
 ## Current target status
 
