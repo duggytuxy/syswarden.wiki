@@ -1,15 +1,15 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.02.12
+> Documentation baseline: v4.02.13
 
-This wiki describes the behavior found in the v4.02.12 source tree. It does not
+This wiki describes the behavior found in the v4.02.13 source tree. It does not
 classify a target as supported merely because a binary or package recipe can be
 built. Installation, upgrade, restart and rollback evidence is required for
 each operating-system and architecture combination.
 
-The historical v4.02.11 source candidate failed protected qualification before
-signing and was never tagged or published. v4.02.12 supersedes it and remains
+The historical v4.02.12 source candidate failed protected qualification before
+signing and was never tagged or published. v4.02.13 supersedes it and remains
 NO-GO until protected qualification passes on the exact candidate commit.
 
 ## Documentation map
@@ -24,7 +24,7 @@ NO-GO until protected qualification passes on the exact candidate commit.
 - The [source README](https://github.com/duggytuxy/syswarden/blob/main/README.md)
   provides the repository-level status and security limitations.
 - The version-specific Lot 1 public security delivery report at
-  `docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.12.md` in the source candidate
+  `docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.13.md` in the source candidate
   records its scope, evidence boundaries and current release decision.
 - The [security policy](https://github.com/duggytuxy/syswarden/blob/main/SECURITY.md)
   explains how to report a vulnerability.
@@ -57,7 +57,7 @@ node-to-node HA.
 | Target | Current evidence | Status for this baseline |
 | :--- | :--- | :--- |
 | Linux amd64 | Native build, tests and package lifecycle contracts | Protected release qualification remains mandatory |
-| Linux arm64 | Cross-build, exact metadata and package lifecycle contracts | Protected binfmt lifecycle remains mandatory |
+| Linux arm64 | Cross-build, exact metadata and package lifecycle contracts | Protected native ARM64 lifecycle remains mandatory |
 | Debian/Ubuntu DEB | amd64 and arm64 package contents and scripts validated | Exact final lifecycle required before release |
 | RHEL-family RPM | x86_64 and aarch64 package contents and scripts validated | Exact final lifecycle required before release |
 | Alpine APK | Dedicated CGO-free static x86_64 and aarch64 binaries; amd64 executes on standard Alpine musl | Exact protected x86_64 and aarch64 lifecycle required before release |
@@ -66,7 +66,7 @@ node-to-node HA.
 These rows describe a source candidate, not an already published Release.
 Retain console access and a host snapshot because installation and firewall
 changes can interrupt remote access. The future `[webtui] enabled = false`
-package switch is Lot 2; v4.02.12 keeps the current Web-TUI-enabled package
+package switch is Lot 2; v4.02.13 keeps the current Web-TUI-enabled package
 behavior.
 
 ## Security and compliance language
