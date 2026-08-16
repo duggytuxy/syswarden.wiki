@@ -1,7 +1,7 @@
 # BunkerWeb Integration
 
 > Status: Version-specific
-> Documentation baseline: v4.02.11
+> Documentation baseline: v4.02.12
 
 This page describes the SysWarden side of the planned BunkerWeb plugin
 integration. It does not claim that a particular plugin release has completed
@@ -38,7 +38,7 @@ available; it does not route partner requests through the other node.
 
 ## Prerequisites
 
-- SysWarden v4.02.11 or later on the participating host.
+- SysWarden v4.02.12 or later on the participating host.
 - A compatible BunkerWeb plugin release.
 - Console or out-of-band access before changing firewall or HA settings.
 - TCP `62026` reachability on a dedicated management or container network.
@@ -259,6 +259,6 @@ listener and active firewall state.
 
 ## Deliberately deferred capabilities
 
-v4.02.11 does not expose remote whitelist writes or per-client scoped tokens.
+v4.02.12 does not expose remote whitelist writes or per-client scoped tokens.
 The shared HA token authorizes the existing routes and must be protected as a
 secret. Those features require a separate privilege model and release review.

@@ -1,12 +1,16 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.02.11
+> Documentation baseline: v4.02.12
 
-This wiki describes the behavior found in the v4.02.11 source tree. It does not
+This wiki describes the behavior found in the v4.02.12 source tree. It does not
 classify a target as supported merely because a binary or package recipe can be
 built. Installation, upgrade, restart and rollback evidence is required for
 each operating-system and architecture combination.
+
+The historical v4.02.11 source candidate failed protected qualification before
+signing and was never tagged or published. v4.02.12 supersedes it and remains
+NO-GO until protected qualification passes on the exact candidate commit.
 
 ## Documentation map
 
@@ -19,6 +23,9 @@ each operating-system and architecture combination.
   validation boundaries.
 - The [source README](https://github.com/duggytuxy/syswarden/blob/main/README.md)
   provides the repository-level status and security limitations.
+- The version-specific Lot 1 public security delivery report at
+  `docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.12.md` in the source candidate
+  records its scope, evidence boundaries and current release decision.
 - The [security policy](https://github.com/duggytuxy/syswarden/blob/main/SECURITY.md)
   explains how to report a vulnerability.
 
@@ -59,7 +66,7 @@ node-to-node HA.
 These rows describe a source candidate, not an already published Release.
 Retain console access and a host snapshot because installation and firewall
 changes can interrupt remote access. The future `[webtui] enabled = false`
-package switch is Lot 2; v4.02.11 keeps the current Web-TUI-enabled package
+package switch is Lot 2; v4.02.12 keeps the current Web-TUI-enabled package
 behavior.
 
 ## Security and compliance language
