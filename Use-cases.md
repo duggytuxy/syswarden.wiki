@@ -1,7 +1,7 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.02.13
+> Documentation baseline: v4.02.14
 
 These scenarios are laboratory procedures, not protection claims. Every case
 states its platform boundary, prerequisites, known limits, verification and
@@ -222,7 +222,7 @@ the VM snapshot.
 The following scenarios are intentionally not presented as deployable for this
 baseline:
 
-- any package artifact that has not passed the exact protected v4.02.13
+- any package artifact that has not passed the exact protected v4.02.14
   lifecycle for its operating system and architecture;
 - FreeBSD coexistence with an arbitrary pre-existing PF policy, jails, PF edge
   routing or storage protection beyond the bounded fresh-host contract;
@@ -235,7 +235,7 @@ baseline:
 - replacement of an existing inline WAF or Fail2ban deployment, because
   SysWarden's log-driven behavior is not equivalent to every existing policy;
 - automatic update from historical v4.02.8, because that binary predates the
-  embedded Ed25519 trust root and its first transition to v4.02.13 must be
+  embedded Ed25519 trust root and its first transition to v4.02.14 must be
   performed with the separately verified manual package procedure;
 - disabling the package-managed Web-TUI by configuration, because the future
   `[webtui] enabled = false` switch and conditional TCP 62027 ownership remain

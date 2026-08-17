@@ -1,20 +1,21 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.02.13
+> Documentation baseline: v4.02.14
 
 This tutorial is deliberately conservative. The current baseline does not have
 a completed privileged install, upgrade and rollback matrix. Perform evaluation
 only on a disposable laboratory host with an out-of-band console and a tested
 snapshot. Do not start on a remote-only or critical host.
 
-The historical v4.02.12 source candidate failed protected qualification before
-signing and was never tagged or published. v4.02.13 supersedes it and remains
-NO-GO until protected qualification passes on the exact candidate commit.
+The historical v4.02.13 source candidate failed protected qualification before
+signing, tagging or release publication and was never tagged or published.
+v4.02.14 supersedes it and remains NO-GO until protected qualification passes
+on the exact candidate commit.
 
 ## 1. Target decision
 
-| Package family | Architectures produced by the workflow | Decision for v4.02.13 |
+| Package family | Architectures produced by the workflow | Decision for v4.02.14 |
 | :--- | :--- | :--- |
 | DEB | amd64, arm64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
 | RPM | x86_64, aarch64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
@@ -60,7 +61,7 @@ that an item exists from this page; inspect the assets attached to the exact
 release.
 
 The version-specific Lot 1 public security delivery report at
-`docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.13.md` in the source candidate
+`docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.14.md` in the source candidate
 records its package inventory and current release decision.
 
 For a maintainer-approved laboratory candidate:
@@ -79,7 +80,7 @@ Starting with the historical signed-protocol floor v4.02.9, `syswarden update` r
 `syswarden-update-manifest-v1.json` and detached Ed25519 signature, then verifies
 platform metadata, size and SHA-256 again immediately before the package
 manager. It uses a private temporary workspace. The historical v4.02.8 binary
-predates the embedded trust root, so its first hop to v4.02.13 must use the
+predates the embedded trust root, so its first hop to v4.02.14 must use the
 separately verified manual package procedure.
 
 For the first FreeBSD hop, install the standalone TXZ prerequisites before the
@@ -87,12 +88,12 @@ package itself:
 
 ```sh
 pkg install -y curl jq libqrencode rsyslog wireguard-tools
-pkg add -f ./syswarden-4.02.13.txz
+pkg add -f ./syswarden-4.02.14.txz
 ```
 
 Run `pkg add -f` only after matching the package against the exact
 `SHA256SUMS.txt` entry from the same Release. Starting from an installed
-v4.02.13, the signed updater supports FreeBSD amd64 through native `pkg`.
+v4.02.14, the signed updater supports FreeBSD amd64 through native `pkg`.
 
 ### Install the latest verified Release
 
@@ -100,7 +101,7 @@ The procedure below downloads exactly one package for the detected operating
 system and architecture. Use it only after that tag is visible in GitHub
 Releases and the release qualification is complete. For the first hop from
 historical v4.02.8, run it as
-`VERSION=v4.02.13 sh ./install-release.sh` after saving the block as
+`VERSION=v4.02.14 sh ./install-release.sh` after saving the block as
 `install-release.sh`; leaving `VERSION` unset selects the latest published
 Release automatically.
 
@@ -459,7 +460,7 @@ The current source commands are:
 | `tui` | Launch the local terminal dashboard |
 | `uninstall` | Delete services, rules, configuration, state and logs |
 | `unwhitelist` / `whitelist` | Change the persistent whitelist |
-| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.13 remains manual, then signed FreeBSD amd64 updates are supported |
+| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.14 remains manual, then signed FreeBSD amd64 updates are supported |
 | `update-feeds` | Download feeds and reapply policy |
 | `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request the platform service restart. `--rotate` persists a replacement; a restart failure returns a nonzero partial-state error. |
 | `web-tui` | Start the network-facing dashboard |
