@@ -1,90 +1,130 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.02.15
+> Documentation baseline: v4.03.2
 
-This wiki describes the behavior found in the v4.02.15 source tree. It does not
-classify a target as supported merely because a binary or package recipe can be
-built. Installation, upgrade, restart and rollback evidence is required for
-each operating-system and architecture combination.
+SysWarden is a Linux host firewall orchestrator and out-of-band security-log
+analysis toolkit. It combines authoritative nftables policy with bounded
+firewalld or UFW compatibility, local threat-intelligence lists, WAAP log
+analysis, host telemetry, authenticated HA exchange and a native local terminal
+dashboard.
 
-The historical v4.02.14 source candidate failed protected qualification run
-`31993252784` and was never tagged or published. Its native amd64 and ARM64
-package lifecycle shards completed, but FreeBSD and nftables product behavior
-was not evaluated because their harnesses stopped before trusted evidence was
-established. No sealed qualification artifact, signature, tag or public Release
-was created. v4.02.15 supersedes it and remains NO-GO until protected
-qualification passes on the exact candidate commit.
+v4.03.2 remains a candidate until every protected gate passes on the exact
+merged commit. This wiki does not authorize a tag or public Release.
+
+LOT 2 combines the completed LOT 2A Linux-only surface reduction, LOT 2B
+six-package reproducibility and LOT 2S bounded security remediation. Its
+technical closure becomes effective only for the exact merged commit that
+passes the protected main and qualification gates. Closing LOT 2 remains
+separate from publication and does not authorize a tag or public Release.
 
 ## Documentation map
 
-- [Deployment tutorial](Deployment-Tutorial) covers prerequisites, current
-  target status, configuration, ports and lifecycle warnings.
-- [Use cases](Use-cases) provides bounded laboratory scenarios with explicit
-  preconditions, risks, verification and rollback guidance.
-- [BunkerWeb integration](BunkerWeb-Integration) documents the authenticated
-  HA API contract for temporary Layer 7 bans, container traffic and partner
-  validation boundaries.
-- The [source README](https://github.com/duggytuxy/syswarden/blob/main/README.md)
-  provides the repository-level status and security limitations.
-- The version-specific Lot 1 public security delivery report at
-  `docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.15.md` in the source candidate
-  records its scope, evidence boundaries and current release decision.
-- The [security policy](https://github.com/duggytuxy/syswarden/blob/main/SECURITY.md)
-  explains how to report a vulnerability.
+- [Deployment tutorial](Deployment-Tutorial) covers the supported package
+  matrix, exact release inventory, verified installation, optional image
+  staging, configuration, upgrade safety and command inventory.
+- [BunkerWeb integration](BunkerWeb-Integration) defines the authenticated HA
+  dialect, ownership model and cluster migration fence.
+- [Bounded use cases](Use-cases) provides laboratory procedures with explicit
+  prerequisites, limits, verification and rollback.
+- [Source repository](https://github.com/duggytuxy/syswarden) is the
+  authoritative implementation.
+- [Public Releases](https://github.com/duggytuxy/syswarden/releases) are the
+  only supported source for release packages.
+
+## Supported release boundary
+
+The v4.03.2 contract targets six candidate Linux packages:
+
+| Package family | Architectures | Package count |
+|---|---|---:|
+| DEB | amd64, arm64 | 2 |
+| RPM | x86_64, aarch64 | 2 |
+| APK | x86_64, aarch64 | 2 |
+
+The complete public Release contains exactly thirteen assets: the six packages,
+two checksum inventories, one release archive, one SPDX SBOM, one qualification
+evidence archive, one signed update manifest and its detached Ed25519 signature.
+No package or updater route exists outside the Linux matrix. ARM64 qualification
+uses a native runner rather than CPU emulation.
 
 ## Product boundary
 
-SysWarden orchestrates host firewall rules and performs out-of-band analysis of
-logs that applications or reverse proxies have already written. The WAAP
-engine can request a firewall ban after detecting a matching event. It is not
-an inline reverse proxy and cannot alter an HTTP request before the application
-receives it.
+- The candidate validates and commits one authoritative nftables ruleset. If
+  exactly one supported firewalld or UFW frontend is already active, it may
+  reconcile only bounded SysWarden-owned trusted-source and HA-port rules.
+- `core.firewall_backend = "keep"` is the default and changes no firewall
+  service state. It refuses policy mutation while an iptables-services or
+  netfilter-persistent service is active or enabled. `nftables` validates an
+  operator-prepared active and enabled nftables service without performing a
+  transition and refuses any active or enabled firewalld, UFW,
+  iptables-services or netfilter-persistent frontend.
+- Operational policy mutation requires an active, unambiguous supported service
+  manager. Package hooks running with no service-manager runtime defer `install`
+  and `reload` instead of invoking host firewall or kernel tools.
+- `iptables` remains parseable for configuration compatibility but is not an
+  operational policy mode in v4.03.2. Operational firewall policy mutation
+  paths reject this choice before changing persistent policy inputs or kernel
+  firewall state. Automatic service migration is outside the qualified
+  candidate contract.
+- WireGuard requires the explicit `nftables` backend. The bounded firewalld and
+  UFW compatibility path does not open the WireGuard UDP port or forwarding
+  rules. Active firewalld and UFW target-host execution remains outside the
+  qualified evidence.
+- The optional RHEL-compatible image staging extension is additive and is not
+  called by normal package, update or reload workflows. It installs one local,
+  checksum-bound RPM into a fresh unmounted image root without package scripts
+  or triggers, then defers runtime convergence to a marker-guarded first boot.
+  Offline staging is not runtime-readiness evidence.
+- WAAP analyzes configured logs after the application writes them. SysWarden is
+  not an inline HTTP proxy and does not sanitize request traffic.
+- `syswarden tui` runs inside the invoking local console or SSH terminal. It
+  opens no listening socket.
+- The current product contains no browser terminal, HTTPS or WebSocket terminal
+  bridge, remote PTY route, token-management command or network terminal
+  service. SysWarden owns no listener or generated firewall permission on TCP
+  62027.
+- The HA API uses TLS 1.3, a bearer token and configurable TCP port 62026 by
+  default. All partner and node-to-node operations remain authenticated.
+- The optional BunkerWeb extension is disabled by default. It must never edit
+  SysWarden files or invoke the local CLI remotely.
 
-The project contains three Go components:
+## HA migration boundary
 
-- `syswarden-cli` performs privileged configuration and lifecycle operations;
-- `syswarden-core` tails configured logs, evaluates events and writes
-  telemetry;
-- `syswarden-tui` displays local telemetry without opening a listening port.
+Historical static ownership and provenance-aware temporary ownership are
+separate stores. The authenticated integrator selects a dialect with one fresh
+`GET /ha/status` per peer and serialized cycle. Enriched requests are allowed
+only when both `sync_ttl` and `sync_provenance` are present.
 
-`syswarden web-tui` is a separate network service. It listens on
-`0.0.0.0:62027` by default and must not be confused with the local TUI.
+Migration is a cluster campaign. The operator supplies one complete member and
+external-writer inventory, then distributes one verified activation manifest to
+every node and to the integrator. The capability
+`native_sync_fence_v1` announces schema support only. Live proof comes from the
+dynamic, challenge-bound `native_sync_fence` object.
 
-The optional BunkerWeb integration uses the TLS 1.3 HA API on port `62026`.
-It is disabled by default and does not require the Web-TUI, Docker socket or
-direct access to SysWarden files. Disabling BunkerWeb does not disable secure
-node-to-node HA.
+The integrator compares the manifest epoch, `membership_sha256` and
+`legacy_writer_inventory_sha256` with live values as opaque, case-sensitive
+strings. It does not recalculate either digest. Historical cleanup uses the
+exact observed `X-SysWarden-HA-Fence-Condition`; HTTP 428, 400 and 412 reject
+without mutation. A one-hour all-peer absence window is evidence only, never
+proof of drain.
 
-## Current target status
+The v4.03.2 freeze also requires written partner confirmation against this
+frozen contract and no unexplained partner-attributable static residue.
 
-| Target | Current evidence | Status for this baseline |
-| :--- | :--- | :--- |
-| Linux amd64 | Native build, tests and package lifecycle contracts | Protected release qualification remains mandatory |
-| Linux arm64 | Cross-build, exact metadata and package lifecycle contracts | Protected native ARM64 lifecycle remains mandatory |
-| Debian/Ubuntu DEB | amd64 and arm64 package contents and scripts validated | Exact final lifecycle required before release |
-| RHEL-family RPM | x86_64 and aarch64 package contents and scripts validated | Exact final lifecycle required before release |
-| Alpine APK | Dedicated CGO-free static x86_64 and aarch64 binaries; amd64 executes on standard Alpine musl | Exact protected x86_64 and aarch64 lifecycle required before release |
-| FreeBSD package | Native `/usr/local` amd64 package, ABI 14, rc.d, PF and updater contracts | Exact protected VM lifecycle and signed updater transition required before release |
+## Release status
 
-These rows describe a source candidate, not an already published Release.
-Retain console access and a host snapshot because installation and firewall
-changes can interrupt remote access. The future `[webtui] enabled = false`
-package switch is Lot 2; v4.02.15 keeps the current Web-TUI-enabled package
-behavior.
+Publication remains blocked until source, security, native AMD64 and ARM64
+package lifecycles, isolated nftables qualification, documentation truth,
+signed-update verification, partner migration acceptance and the exact
+thirteen-asset inventory all pass on one immutable commit.
 
-## Security and compliance language
-
-SysWarden can produce operational evidence and apply controls that may assist a
-security program. The project is not an ISO 27001, NIS2, CRA or CIS
-certification. Claims about regulatory status, latency, resource use, false
-positives or service coverage require a reproducible test for the exact release
-and environment.
+No statement in this wiki is a regulatory certification, performance guarantee
+or support claim for an unlisted distribution or incomplete HA topology.
 
 ## Wiki publication model
 
-The wiki is a separate Git repository. Candidate pages are reviewed locally,
-then revalidated against the artifacts that were actually published. Only the
-maintainer may approve and push the wiki update through its separate M3 gate.
-The wiki history is retained; obsolete content is marked or replaced rather
-than rewriting Git history.
+Wiki changes are reviewed against the same source revision as the release. A
+page is not evidence by itself. After publication, local links, external HTTPS
+links and current-surface terminology must be revalidated against the exact
+published content.

@@ -1,137 +1,117 @@
 # BunkerWeb Integration
 
 > Status: Version-specific
-> Documentation baseline: v4.02.15
+> Documentation baseline: v4.03.2
 
-This page describes the SysWarden side of the planned BunkerWeb plugin
-integration. It does not claim that a particular plugin release has completed
-its external BunkerWeb end-to-end test matrix. Check the compatible plugin
-release notes before enabling it.
+This page defines the SysWarden side of the BunkerWeb integration and migration
+fence. It does not claim that any plugin release has completed its external
+end-to-end matrix. Use only a partner version whose release notes explicitly
+name compatibility with this frozen contract.
 
-## What the integration does
+## Integration boundary
 
 The BunkerWeb scheduler can use SysWarden's authenticated HA API to:
 
-- push temporary Layer 7 bans into the host firewall;
-- withdraw only bans that belong to the same claimed source and observed peer
-  scope;
-- read the effective SysWarden blocklist and whitelist;
-- cache bounded status and telemetry for the BunkerWeb UI.
+- push temporary Layer 7 bans into Linux nftables;
+- withdraw only provenance records owned by the same claimed source and
+  observed peer scope;
+- read bounded blocklist, whitelist, status and telemetry data;
+- migrate its own durable historical static submissions to provenance-aware
+  ownership without inferring ownership from effective peer state.
 
-On Linux, the `docker_protect` nftables chain is attached to the `forward` hook
-and checks both source and destination addresses. A ban can therefore protect
-forwarded traffic to containers, not only traffic addressed to the host.
+The plugin uses only the HTTPS HA API. It must not edit SysWarden files, invoke
+the local CLI or access a local process socket. Source-owned temporary records
+are sent directly to every declared peer; SysWarden nodes do not relay them
+transitively.
 
-The plugin uses only the HTTPS HA API. It must not edit
-`/etc/syswarden/lists`, invoke `syswarden-cli`, or access a SysWarden socket.
-
-[![SysWarden and BunkerWeb authenticated Layer 7 ban integration contract](https://raw.githubusercontent.com/duggytuxy/syswarden/main/assets/syswarden_bunkerweb_integration.svg)](https://raw.githubusercontent.com/duggytuxy/syswarden/main/assets/syswarden_bunkerweb_integration.svg)
-
-In the "Protected host: data plane", client traffic reaches nftables before
-BunkerWeb. The A-to-B and B-to-A arrows represent two scheduled pushes, gate
-false or true, rather than a continuously open synchronization session.
-Source-owned temporary bans are sent directly by the scheduler to each peer;
-SysWarden nodes do not relay them.
-
-The final `false` branch means only that secure SysWarden node-to-node HA stays
-available; it does not route partner requests through the other node.
+The local TUI is unrelated to this integration. It opens no listening socket.
+The current product contains no browser terminal or remote PTY service and owns
+no TCP 62027 listener or firewall permission.
 
 ## Prerequisites
 
-- SysWarden v4.02.15 or later on the participating host.
-- A compatible BunkerWeb plugin release.
-- Console or out-of-band access before changing firewall or HA settings.
-- TCP `62026` reachability on a dedicated management or container network.
-- A high-entropy shared bearer token stored as a secret.
-- Either an exact scheduler IP or a canonical CIDR selected by the operator.
-- Authenticated distribution of the SysWarden public HA certificate or its
-  fingerprint to the BunkerWeb trust configuration.
+- The exact v4.03.2 candidate on every participating SysWarden node.
+- A compatible BunkerWeb plugin candidate.
+- Console or out-of-band recovery access.
+- TCP 62026 reachability on a dedicated management network.
+- A high-entropy bearer token delivered through a protected secret channel.
+- Exact member endpoints and an operator-approved inbound peer scope.
+- Authenticated distribution of every SysWarden public HA certificate or CA.
+- One operator-provided inventory containing every cluster member and every
+  external legacy writer that can still submit historical static state.
+- A durable BunkerWeb record of the historical static addresses it submitted to
+  each exact peer.
 
-The Web-TUI on port `62027` is unrelated to this integration and is not a
-substitute for the HA API.
+An omitted peer or writer invalidates the migration campaign. The integrator
+must never manufacture membership from what one peer happens to report.
 
-## Enable the SysWarden side
+## Enable the SysWarden API
 
-Open option 5, `Integrations & HA`, in the modular editor:
-
-```bash
-sudo syswarden config
-```
-
-Configure the HA listener and enable the partner extensions:
+Configure the HA listener and partner extensions:
 
 ```toml
 [integrations.ha]
 enabled = true
 peer_ips = ["172.30.0.0/29"]
 peer_port = 62026
-token = "REPLACE_WITH_A_RANDOM_SHARED_SECRET"
+token = "replace-with-a-random-shared-secret"
 
 [integrations.bunkerweb]
 enabled = true
 ```
 
-An exact IP is both an inbound authorization entry and an outbound SysWarden
-HA destination. A CIDR authorizes inbound clients only and is never converted
-into an outbound URL. CIDR authorization is useful when Docker assigns a new
-scheduler address after recreation. The bearer token remains mandatory, so the
-CIDR is a defense-in-depth scope rather than the primary credential.
+An exact IP can authorize inbound requests and serve as an outbound SysWarden
+peer. A CIDR authorizes inbound clients only and is never converted into an
+outbound destination. The bearer token remains mandatory.
 
-Apply the reviewed configuration:
+Validate and apply the reviewed configuration:
 
-```bash
+```console
+sudo syswarden config validate
 sudo syswarden reload
 ```
 
-The command must fail if HA is disabled, the token is empty or whitespace
-padded, or the peer list is empty or invalid. Do not continue after such an
-error.
+Activation must fail when HA is disabled, the token is empty or
+whitespace-padded, or the peer list is empty or invalid.
 
-## Establish TLS trust
+## TLS and authentication
 
-The HA listener uses TLS 1.3 and a persistent identity:
-
-- public certificate: `/var/lib/syswarden/ha/server.crt`
-- private key: `/var/lib/syswarden/ha/server.key`
-
-Never copy `server.key` to a client. Transfer `server.crt` through a trusted
-out-of-band channel and verify its SHA-256 fingerprint before using it as a
-trust anchor:
-
-```bash
-openssl x509 -in /var/lib/syswarden/ha/server.crt -noout -fingerprint -sha256
-```
-
-The planned plugin supports a CA bundle or an explicit certificate
-fingerprint. Follow the compatible plugin release documentation for its exact
-secret and volume configuration. Do not enable an insecure TLS bypass in
-production.
-
-SysWarden's own TUI and `ha-sync` client use `/etc/syswarden/ha-ca.pem` as the
-exclusive HA trust pool when that file exists; otherwise they use the system
-trust roots. An invalid explicit bundle fails closed.
-
-## API contract
-
-Every request to `/ha/sync`, `/ha/status` and `/ha/telemetry` requires
+Every `/ha/sync`, `/ha/status` and `/ha/telemetry` request requires TLS 1.3 and
 `Authorization: Bearer`. An empty server token prevents the listener from
 starting.
 
-The scheduler must inspect the authenticated `/ha/status` capabilities. It may
-send the enriched body only when `sync_ttl` and `sync_provenance` are both
-present. If either is absent, only the authenticated historical HA body is
-available; mixed-version compatibility never permits a TLS or bearer-token
-downgrade.
+The persistent server identity is stored at:
 
-The authenticated historical body remains available for durable node-to-node
-replication:
+- `/var/lib/syswarden/ha/server.crt`
+- `/var/lib/syswarden/ha/server.key`
+
+Never copy `server.key` to a client. Transfer only the public certificate or CA
+through a trusted channel and verify its SHA-256 fingerprint:
+
+```console
+openssl x509 -in /var/lib/syswarden/ha/server.crt -noout -fingerprint -sha256
+```
+
+Do not enable an insecure TLS bypass in production. A certificate identity
+change invalidates the current manifest and resets every partner observation
+window.
+
+## Dialect selection
+
+For one exact peer and one serialized cycle, issue one authenticated
+`GET /ha/status`. Use the enriched dialect only when both `sync_ttl` and
+`sync_provenance` are present. If either capability is missing, partial,
+malformed or unavailable, stop the enriched handoff for that peer. Never relax
+TLS or bearer authentication and never mix historical and enriched bodies in
+one request.
+
+Historical static submission uses:
 
 ```json
 {"ips":["198.51.100.25","203.0.113.0/28"]}
 ```
 
-With `[integrations.bunkerweb] enabled = true`, a temporary ban may be sent as
-one record or in a `bans` array:
+An enriched temporary submission can use:
 
 ```json
 {
@@ -146,119 +126,163 @@ one record or in a `bans` array:
 }
 ```
 
-The contract is fail-closed:
+The enriched contract accepts no more than 500 records per request. TTL is an
+integer from 1 to 2,592,000 seconds. IP and CIDR values must be canonical,
+`source` is bounded approved ASCII and `reason` is bounded printable UTF-8.
+Unknown fields, duplicate keys and mixed forms fail closed.
 
-- at most 500 records per request;
-- integer TTL from 1 to 2,592,000 seconds;
-- valid IP or CIDR values, normalized to canonical form;
-- source from 1 to 64 approved ASCII characters;
-- printable UTF-8 reason from 1 to 512 bytes;
-- no unknown fields, duplicate keys or mixed legacy/enriched forms.
+## Separate ownership stores
 
-`source` is a caller claim. SysWarden separately records the observed peer IP
-and the matched `peer_ips` scope. Multiple sources can own the same address; a
-withdrawal does not remove a remaining source or operator-owned ban.
+Historical static entries and provenance ledger entries are distinct stores:
 
-## Node-to-node HA remains independent
+- `POST {"ips": [...]}` creates historical static state;
+- `DELETE {"ips": [...]}` explicitly removes historical static state;
+- `POST {"bans": [...]}` creates provenance-aware state;
+- `DELETE {"bans": [...]}` removes provenance ledger records only;
+- deleting a provenance record never implicitly deletes a historical static
+  entry;
+- deleting one peer never cascades into another peer.
 
-Setting `[integrations.bunkerweb] enabled = false` disables only the enriched
-partner TTL, batch and provenance API. It does not disable authenticated HA
-between SysWarden nodes. Exact peers continue to exchange operator-owned
-durable IP/CIDR entries and exact IPs persisted after local Layer 7/WAAP
-detections, using TLS 1.3 and the bearer token.
+The BunkerWeb cleanup set comes only from its durable, peer-specific registry of
+addresses it previously submitted historically. It must never infer ownership
+from `GET /ha/sync`, provenance pagination, another peer or an effective union.
+This prevents deletion of operator, WAAP or second-producer ownership.
 
-Setting it to `true` adds the partner extensions without replacing that durable
-A-to-B and B-to-A Layer 7/WAAP exchange. Source-owned temporary BunkerWeb bans
-are sent directly by its multi-peer scheduler to every SysWarden peer. Nodes do
-not relay those temporary records transitively, so their TTL and origin remain
-unambiguous and synchronization loops are avoided.
+A claim remains retained until one complete observation finds the address absent
+from every declared peer and absent from BunkerWeb. An unavailable peer does not
+count as absence. Membership changes reset every observation window.
 
-## BunkerWeb-side settings
+## Operator activation manifest
 
-The partner design currently names these settings. Treat the compatible plugin
-release documentation as authoritative if the names change:
+One trusted operator control host creates one strict, canonical manifest from a
+complete inventory. The manifest contains exact member endpoints, live TLS leaf
+fingerprints, external legacy-writer identifiers, one random epoch,
+`membership_sha256` and `legacy_writer_inventory_sha256`.
 
-| Setting | Purpose |
-| :--- | :--- |
-| `SYSWARDEN_PEERS` | SysWarden peers as host or host:port values |
-| `SYSWARDEN_API_TOKEN` | Bearer token supplied through a Docker secret |
-| `SYSWARDEN_CA_BUNDLE` | Trusted CA or certificate bundle |
-| `SYSWARDEN_SSL_FINGERPRINT` | Explicit SHA-256 certificate pin |
-| `SYSWARDEN_ENFORCEMENT` | Partner `audit` or `enforcing` behavior |
-| `SYSWARDEN_BAN_CHUNK_SIZE` | Request batch size, never above 500 |
-| `SYSWARDEN_BAN_MAX_ITEMS` | Per-pass limit, planned default 10,000 |
-| `SYSWARDEN_BAN_SCOPE_FILTER` | BunkerWeb services whose bans are propagated |
-| `SYSWARDEN_BAN_MIN_TTL` | Ignore bans that are too short to propagate |
-| `USE_SYSWARDEN_BLOCKLIST` | Enable the downloaded SysWarden blocklist per BunkerWeb service |
-| `USE_SYSWARDEN_WHITELIST` | Enable the downloaded SysWarden whitelist per BunkerWeb service |
-
-Ban push, list retrieval and status display are independent partner features.
-Start with `SYSWARDEN_ENFORCEMENT=audit`, inspect the scheduler request log and
-the SysWarden status responses, then enable only the directions approved for
-the deployment. A partner-side explicit insecure TLS mode is a diagnostic
-exception, not an activation prerequisite, and must never be selected silently.
-
-## Optional WAAP log input
-
-`waap.bruteforce_logs` accepts an explicit path. Mount the BunkerWeb Nginx log
-directory on the SysWarden host and configure the mounted access-log path. This
-lets SysWarden's out-of-band WAAP inspect the same written traffic logs without
-giving the plugin access to SysWarden files or the Docker socket.
-
-## Verification
-
-After enabling the integration in an isolated environment:
-
-1. Confirm that the HA listener refuses requests without the bearer token.
-2. Confirm TLS 1.3 and the expected certificate fingerprint.
-3. Push a short test ban and inspect `syswarden list` for source, reason,
-   expiry, observed peer IP and matched scope.
-4. Verify the address in the active nftables set and through the
-   `docker_protect` forward path.
-5. Wait for expiry or send a source-owned withdrawal, then verify that no
-   operator or second-source ban was removed.
-6. Recreate the scheduler inside the authorized CIDR and repeat the request.
-7. Verify that disabling BunkerWeb removes partner capabilities but leaves
-   secure node-to-node HA operational.
-
-The partnership matrix separates evidence produced in this repository from
-evidence that only a real BunkerWeb stack can provide:
-
-| # | Scenario | SysWarden-side evidence | External partner evidence |
-| :---: | :--- | :--- | :--- |
-| 1 | Real Layer 7 attacker is pushed and dropped | Authenticated temporary-ban API and kernel reconciliation | BunkerWeb detection, scheduler request and resulting drop |
-| 2 | Temporary ban expires or is withdrawn | TTL bounds, persistent recovery and expiry reconciliation | Partner expiry and withdrawal cycle |
-| 3 | Operator entry survives plugin cycles | Source and observed-scope ownership isolation | Multiple scheduler cycles against an operator entry |
-| 4 | Audit mode sends no mutation | Not executed here | BunkerWeb audit job and request-log assertion |
-| 5 | Downloaded blocklist denies at Layer 7 | Authenticated read API | BunkerWeb cache and HTTP or preread decision |
-| 6 | Whitelist wins over blocklist | Authenticated read API | BunkerWeb Lua decision order |
-| 7 | Peer outage keeps the last valid cache | Not executed here | BunkerWeb outage and recovery stack |
-| 8 | SysWarden state appears in the UI | Bounded authenticated status and telemetry APIs | Scheduler cache and UI rendering |
-| 9 | Optional real-time push meets its target | Not executed here | BunkerWeb timing assertion |
-| 10 | TLS modes behave as configured | SysWarden TLS 1.3 and CA verification | BunkerWeb CA, fingerprint and explicit diagnostic exception modes |
-| 11 | Push-only cycles do not reload Nginx | Not executed here | BunkerWeb scheduler and process-state assertion |
-
-An external-only row is never reported as a SysWarden test success.
-
-## Disable and roll back
-
-Set the partner gate to false and reload:
-
-```toml
-[integrations.bunkerweb]
-enabled = false
+```console
+sudo syswarden ha-fence manifest create \
+  --inventory /root/syswarden-ha-inventory.json \
+  --output /root/syswarden-ha-manifest.json \
+  --assert-complete
+sudo syswarden ha-fence manifest verify \
+  --manifest /root/syswarden-ha-manifest.json
+sudo syswarden ha-fence engage \
+  --manifest /root/syswarden-ha-manifest.json
 ```
 
-Existing temporary records remain reconciled until expiry, preventing orphaned
-kernel state. To withdraw a source-owned temporary record before expiry,
-briefly re-enable the partner gate, send its authenticated owner-scoped DELETE,
-verify the resulting state, and disable the gate again. Node-to-node HA remains
-available. To disable HA itself, use a separate reviewed change to
-`[integrations.ha] enabled`, preserve console access, and verify both the
-listener and active firewall state.
+The operator distributes that exact protected manifest to every member and to
+the integrator. The integrator does not submit cluster membership or writer
+state through another API. A member, endpoint, certificate or writer change
+requires a new manifest.
 
-## Deliberately deferred capabilities
+## Dynamic fence proof
 
-v4.02.15 does not expose remote whitelist writes or per-client scoped tokens.
-The shared HA token authorizes the existing routes and must be protected as a
-secret. Those features require a separate privilege model and release review.
+The capability `native_sync_fence_v1` announces schema support only. It is not
+proof that the node is fenced or drained.
+
+For every manifest member, send a unique 32-byte base64url challenge in
+`X-SysWarden-HA-Challenge` and obtain one fresh authenticated
+`GET /ha/status`. Accept proof only when all conditions hold in the same
+response:
+
+- `native_sync_fence.state` equals `active_drained`;
+- the returned challenge equals the request challenge;
+- the live TLS leaf fingerprint equals the manifest member pin;
+- `epoch` equals the manifest epoch;
+- `membership_sha256` equals the manifest membership digest;
+- `legacy_writer_inventory_sha256` equals the manifest writer digest;
+- `X-SysWarden-HA-Fence-Condition` equals the JSON `condition` value;
+- server instance, generation and condition remain stable for the observation.
+
+The epoch and both digests are opaque, case-sensitive strings. Compare them for
+exact equality with the operator-provided manifest. Do not recalculate a digest
+or reimplement SysWarden canonicalization.
+
+An unreachable member, partial view, invalid challenge echo, changed
+certificate, changed server instance, changed generation, changed membership,
+blind interval or reappearing address resets the campaign observation.
+
+## Condition-bound cleanup
+
+Every `DELETE {"ips": [...]}` migration request carries the exact observed
+condition:
+
+```text
+X-SysWarden-HA-Fence-Condition: <condition>
+```
+
+While the fence is active and drained:
+
+| Request condition | Result | Mutation |
+|---|---|---|
+| Missing | HTTP 428 | None |
+| Malformed | HTTP 400 | None |
+| Stale or changed | HTTP 412 | None |
+| Exact current condition | Normal authenticated request processing | Peer-scoped only |
+
+HTTP 412 means the fence moved. Stop the cleanup, obtain a new all-member proof
+and require an operator decision. Do not retry blindly.
+
+A one-hour continuous absence window across all declared peers is supporting
+evidence only. It is never proof of drain and never permits claim release from
+an incomplete view. A reappearance resets the timer and must be logged.
+
+## Fence release
+
+Release requires the unchanged activation manifest and durable terminal closure
+evidence for every external legacy writer:
+
+```console
+sudo syswarden ha-fence release \
+  --manifest /root/syswarden-ha-manifest.json \
+  --writer-closure /root/syswarden-ha-writer-closure.json
+```
+
+No queued historical write may become eligible after release. Use
+`ha-fence recover` with the same manifest after an interrupted engagement.
+Never reuse a retired epoch or reconstruct a manifest from peer output.
+
+## Partner settings
+
+The compatible plugin documentation is authoritative for final names. The
+current design uses these settings:
+
+| Setting | Purpose |
+|---|---|
+| `SYSWARDEN_PEERS` | Complete SysWarden peer list |
+| `SYSWARDEN_API_TOKEN` | Bearer token delivered as a secret |
+| `SYSWARDEN_CA_BUNDLE` | Trusted CA or certificate bundle |
+| `SYSWARDEN_SSL_FINGERPRINT` | Explicit SHA-256 leaf pin |
+| `SYSWARDEN_ENFORCEMENT` | Partner audit or enforcing mode |
+| `SYSWARDEN_BAN_CHUNK_SIZE` | Request batch size, never above 500 |
+| `SYSWARDEN_BAN_MAX_ITEMS` | Per-pass safety limit |
+| `SYSWARDEN_BAN_SCOPE_FILTER` | BunkerWeb services whose bans are propagated |
+| `SYSWARDEN_BAN_MIN_TTL` | Minimum TTL eligible for propagation |
+| `USE_SYSWARDEN_BLOCKLIST` | Enable downloaded blocklist use |
+| `USE_SYSWARDEN_WHITELIST` | Enable downloaded whitelist use |
+
+Start in audit mode, inspect scheduler requests and live status responses, then
+enable only approved directions.
+
+## Verification and release gate
+
+An isolated end-to-end campaign must verify:
+
+1. unauthenticated and untrusted TLS requests fail;
+2. dialect selection uses exactly one status request per peer cycle;
+3. temporary provenance expiry and owner-scoped withdrawal converge;
+4. operator and second-source entries survive partner cycles;
+5. historical cleanup comes only from the durable per-peer partner registry;
+6. a peer outage freezes progress and membership change resets observations;
+7. challenge, condition, epoch and opaque digest comparisons fail closed;
+8. HTTP 428, 400 and 412 perform no mutation;
+9. a resurrection is detected and deleted again under operator control;
+10. fence release requires closure for every declared writer.
+
+Before the v4.03.2 freeze, the BunkerWeb partner must provide written
+confirmation against the exact frozen contract. Publication remains blocked if
+there is unexplained partner-attributable static residue, lost ownership,
+partial membership or missing writer closure.
+
+Return to the [deployment tutorial](Deployment-Tutorial) for package and
+operator procedures.

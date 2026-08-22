@@ -1,22 +1,17 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.02.15
+> Documentation baseline: v4.03.2
 
-These scenarios are laboratory procedures, not protection claims. Every case
-states its platform boundary, prerequisites, known limits, verification and
-rollback. Start from the recovery prerequisites in the
-[deployment tutorial](Deployment-Tutorial).
+These scenarios are laboratory procedures, not protection or certification
+claims. Start with the recovery prerequisites in the
+[deployment tutorial](Deployment-Tutorial). Use Linux hosts matching one of the
+six candidate packages and retain verified console access.
 
 ## 1. Observe one web log in WAAP audit mode
 
-**Platform boundary:** Linux laboratory host. The selected application log must
-already exist and use a format understood by `syswarden-core`.
-
-**Prerequisites:** VM snapshot, console access, a copied log sample with no live
-credentials, and permission for the core service to read the log.
-
-Add a bounded override:
+**Boundary:** A disposable Linux host. The application log already exists in a
+format understood by `syswarden-core`.
 
 ```toml
 [waap]
@@ -27,149 +22,171 @@ bruteforce_window_seconds = 60
 modsec_logs = ""
 ```
 
-Back up the configuration and active firewall rules before applying it:
+Back up the configuration and nftables ruleset, then apply the candidate:
 
-```bash
+```console
+sudo syswarden config validate
 sudo syswarden reload
 sudo syswarden alerts
 ```
 
-**Expected observation:** matching events can appear as simulated telemetry.
-SysWarden reads a log after the application writes it; it does not intercept or
-rewrite the request.
+**Expected observation:** matching log events can appear as simulated telemetry.
+SysWarden reads the log after the application writes it. It does not intercept,
+rewrite or sanitize the request.
 
-**Known limits:** parser compatibility, file rotation, permissions, signature
-coverage, concurrency and resource bounds need environment-specific tests.
+**Limits:** parser compatibility, rotation, permissions, concurrency, resource
+bounds and signature coverage need environment-specific tests.
 
-**Rollback:** restore the VM snapshot if reload changes firewall or service
-state unexpectedly. Otherwise restore the saved configuration and validate the
-candidate again before another reload.
+**Rollback:** restore the saved configuration and validated nftables ruleset or
+revert the VM snapshot.
 
-## 2. Use the local TUI without a network listener
+## 2. Use the native local TUI
 
-**Platform boundary:** a Linux laboratory installation with telemetry at
+**Boundary:** A Linux laboratory installation with local telemetry at
 `/var/lib/syswarden/ui/data.json`.
 
-```bash
+```console
 sudo syswarden tui
 ```
 
-**Expected observation:** the terminal dashboard reads local telemetry and the
-current implementation displays a responsive layout, a 24-hour ASCII timeline
-and the configured profile label. The native TUI does not open TCP port 62027.
+**Expected observation:** the dashboard renders inside the invoking console or
+SSH terminal and reads local telemetry and authenticated HA status. It opens no
+listening socket. SysWarden owns no TCP 62027 listener or generated firewall
+permission.
 
-**Known limits:** rendering varies by terminal dimensions and locale. The
-dashboard is observability, not proof that a reported ban exists in the kernel.
+**Limits:** rendering varies with terminal dimensions and locale. Dashboard
+state is observability, not kernel-state proof.
 
-**Rollback:** exit the TUI. No firewall change is expected from viewing the
-dashboard, but interactive ban or whitelist actions are host-mutating and must
-use the separate firewall scenario below.
+**Rollback:** exit the TUI. Viewing is not host-mutating; interactive firewall
+actions are and require the separate nftables procedure.
 
-## 3. Evaluate Web-TUI on loopback
+## 3. Verify network-terminal offboarding after upgrade
 
-**Platform boundary:** isolated Linux laboratory host. Do not expose this
-baseline to an untrusted network.
+**Boundary:** A disposable upgrade host with a snapshot and an inventory of
+unrelated services, configuration and listeners.
 
-**Prerequisites:** stop or isolate the generated `syswarden-webtui` service,
-choose a random temporary token, and use an SSH tunnel or console browser.
+**Procedure:** install the exact checksum-verified candidate package, then
+verify that the package exposes no browser terminal, HTTPS or WebSocket terminal
+bridge, remote PTY route, token-management command or network terminal service.
+Confirm only `syswarden tui` remains as the dashboard entry point.
 
-```bash
-sudo syswarden web-tui --bind 127.0.0.1:62027 --token REPLACE_WITH_A_RANDOM_LAB_TOKEN
-```
+If an unrelated process already uses TCP 62027, record its identity before the
+upgrade and prove that cleanup neither stops it nor removes its configuration.
+Keep TCP 62027 blocked at the host boundary throughout the test.
 
-**Expected observation:** an HTTPS listener appears only on loopback and starts
-a local `syswarden-tui` process after authentication.
+**Expected observation:** verified historical SysWarden-owned remote terminal
+state is removed, unrelated state is preserved and no SysWarden listener or
+firewall permission remains on TCP 62027.
 
-**Known limits:** the certificate is self-signed and regenerated in memory;
-origin checks accept every origin; Basic authentication, cookie and legacy URL
-token modes exist. The installed service currently uses the default
-`0.0.0.0:62027` bind unless its service definition is separately reviewed.
+**Rollback:** restore the snapshot only after collecting ownership and process
+evidence. A downgrade can restore an older network surface, so retain the host
+boundary block and never restore retired authentication material.
 
-**Rollback:** stop the foreground process, remove the temporary token from shell
-history, confirm no listener remains, and restore the VM snapshot if a service
-was enabled.
+## 4. Exercise a manual nftables block
 
-## 4. Exercise a manual block in a disposable VM
+**Boundary:** A disposable Linux nftables VM and a documentation-only address
+that is not used for administration.
 
-**Platform boundary:** disposable Linux nftables or FreeBSD PF laboratory VM.
-On FreeBSD, start with PF disabled and an empty live ruleset unless exercising
-the separately byte-bound historical v4.02.8 transition.
-
-**Prerequisites:** console access, saved ruleset, a documentation-only test
-address that is not used for administration, and a second session that can
-verify the kernel state.
-
-```bash
+```console
 sudo syswarden block 192.0.2.25
 sudo syswarden check 192.0.2.25
 sudo syswarden unblock 192.0.2.25
 ```
 
-**Expected observation:** the persistent list and relevant kernel set should
-change for the test address and return to their earlier state after unblocking.
+**Expected observation:** the persistent list and authoritative nftables set
+change for the test address and return to their earlier state after removal.
 
-**Known limits:** the command and manager verify the requested state, but the
-`check` command still does not replace direct ruleset inspection in a complete
-privileged lifecycle test.
+**Limits:** `check` does not replace direct privileged ruleset inspection in a
+complete lifecycle test.
 
-**Rollback:** use the console to restore the saved ruleset or VM snapshot if the
-test affects any unrelated address or service.
+**Rollback:** use the console to restore the saved nftables ruleset or snapshot
+if any unrelated address or service is affected.
 
-## 5. Test secure HA with BunkerWeb disabled
+## 5. Test authenticated node-to-node HA
 
-**Platform boundary:** two isolated Linux laboratory VMs using the same source
-version. Mixed-version promotion is excluded until its contract gate passes.
+**Boundary:** Two isolated Linux VMs on the exact same candidate revision.
 
-**Prerequisites:** dedicated management addresses, TCP 62026 reachability,
-matching random bearer tokens, snapshots of both peers, copied blocklists and
-an authenticated copy of each peer's public HA certificate.
-
-Example for each peer, with the other peer's documentation-only address:
+Configure each member with the other member's exact address and the same random
+bearer token. Transfer public certificates through an authenticated out-of-band
+channel and verify their SHA-256 fingerprints.
 
 ```toml
 [integrations.ha]
 enabled = true
 peer_ips = ["192.0.2.11"]
 peer_port = 62026
-token = "REPLACE_WITH_A_RANDOM_SHARED_LAB_TOKEN"
+token = "replace-with-a-random-shared-lab-token"
 
 [integrations.bunkerweb]
 enabled = false
 ```
 
-Install the peer certificates in `/etc/syswarden/ha-ca.pem` through a trusted
-out-of-band channel and verify their SHA-256 fingerprints. Configure each node
-with the other node's exact address; a CIDR is inbound-only and is not an
-outbound synchronization destination.
-
-After applying the configuration in the lab, push missing local entries:
-
-```bash
+```console
 sudo syswarden ha-sync
 ```
 
-**Expected observation:** a local durable IP or CIDR absent from the peer is
-added to the peer's list and kernel set through TLS 1.3 and bearer
-authentication. Run or schedule the command on both nodes to prove A-to-B and
-B-to-A exchange, then remove a test entry and verify the authenticated
-withdrawal. Repeat with an entry produced by the local Layer 7 or WAAP path.
-The automatic path runs one bounded push per node every 30 minutes.
+**Expected observation:** a local durable address absent from the exact peer is
+added through TLS 1.3 and bearer authentication. Schedule both directions to
+exercise A-to-B and B-to-A exchange. A canonical CIDR authorizes inbound
+requests only and is never dialed.
 
-**Known limits:** the shared bearer token is not mutual TLS and authorizes the
-existing HA routes. Mixed-version promotion remains a separate qualification
-decision. The `bunkerweb.enabled = false` gate intentionally removes partner
-TTL, batch and provenance capabilities while leaving this durable node-to-node
-contract operational.
+**Limits:** the shared bearer token is not mutual TLS. Disabling the BunkerWeb
+extension removes partner TTL and provenance capabilities but leaves secure
+node-to-node HA available.
 
-**Rollback:** disable HA on both snapshots and restore the saved lists and VM
-state. Do not use an HA unban as the only recovery mechanism.
+**Rollback:** disable HA on both snapshots and restore saved lists and VM state.
+Do not use a remote withdrawal as the only recovery mechanism.
 
-## 6. Send SIEM data to an isolated receiver
+## 6. Exercise the BunkerWeb migration fence
 
-**Platform boundary:** Linux laboratory VM and a disposable rsyslog receiver.
+**Boundary:** A complete isolated cluster plus a compatible BunkerWeb plugin
+candidate. The operator can enumerate every member and external historical
+writer. The plugin has a durable per-peer registry of its historical static
+submissions.
 
-**Prerequisites:** receiver access controls, packet capture on the isolated
-network, a CA test file if TLS is selected, and no sensitive production logs.
+Create, verify and engage one operator manifest:
+
+```console
+sudo syswarden ha-fence manifest create \
+  --inventory /root/syswarden-ha-inventory.json \
+  --output /root/syswarden-ha-manifest.json \
+  --assert-complete
+sudo syswarden ha-fence manifest verify \
+  --manifest /root/syswarden-ha-manifest.json
+sudo syswarden ha-fence engage \
+  --manifest /root/syswarden-ha-manifest.json
+```
+
+For every member, the integrator sends a fresh unique
+`X-SysWarden-HA-Challenge` to authenticated `GET /ha/status`. It accepts the
+dynamic fence proof only when `state` is `active_drained`, the challenge and TLS
+leaf match, and epoch, membership digest, writer digest, server instance,
+generation and condition are stable.
+
+Compare epoch and both digests as opaque, case-sensitive strings from the
+operator manifest. Do not recalculate them. Send the exact live condition in
+`X-SysWarden-HA-Fence-Condition` on every historical static cleanup request.
+
+**Expected observation:** a missing, malformed or stale condition receives HTTP
+428, 400 or 412 respectively and performs no mutation. HTTP 412 stops the
+campaign for a fresh all-member proof and operator decision.
+
+**Failure drills:** make one peer unavailable, change membership, rotate one
+certificate, restart one node and reintroduce one historical address. Every
+event must reset the observation rather than release ownership.
+
+**Limits:** one hour of continuous absence across all declared peers is evidence
+only, never proof of drain. Partial cluster views never release a claim.
+
+**Release:** require durable writer-closure evidence and written BunkerWeb
+partner confirmation against the exact frozen contract. No unexplained
+partner-attributable static residue may remain.
+
+See [BunkerWeb integration](BunkerWeb-Integration) for the complete contract.
+
+## 7. Send SIEM data to an isolated receiver
+
+**Boundary:** A Linux laboratory VM and a disposable rsyslog receiver.
 
 ```toml
 [integrations.siem]
@@ -180,23 +197,19 @@ protocol = "tls"
 tls_ca = "/etc/ssl/certs/ca-certificates.crt"
 ```
 
-**Expected observation:** rsyslog attempts to forward events to the configured
-address and port.
+**Expected observation:** rsyslog attempts to forward selected events to the
+configured receiver.
 
-**Known limits:** the current template selects anonymous TLS authentication, so
-the receiving server identity is not authenticated by name. UDP and cleartext
-TCP modes also exist. Do not send regulated or sensitive data until transport,
-identity, retention and failure behavior are independently approved.
+**Limits:** validate receiver identity, transport, retention and failure
+behavior independently before sending sensitive data. Cleartext and UDP modes
+must not be selected silently.
 
-**Rollback:** restore the rsyslog configuration and VM snapshot, then confirm
-that no forwarding connection remains.
+**Rollback:** restore rsyslog configuration and the VM snapshot, then confirm no
+forwarding connection remains.
 
-## 7. Evaluate a webhook without exposing credentials
+## 8. Evaluate a webhook without exposing credentials
 
-**Platform boundary:** isolated Linux laboratory VM and an endpoint controlled
-for the test.
-
-Keep the integration disabled in shared documentation:
+Keep shared examples disabled and use only controlled test endpoints:
 
 ```toml
 [integrations.webhooks]
@@ -206,43 +219,65 @@ teams_url = "https://example.invalid/teams-webhook"
 slack_url = "https://example.invalid/slack-webhook"
 ```
 
-**Known limits:** operator-supplied destinations do not pass a complete
-private-network destination policy. The setup path and alert path do not share
-the same timeout behavior. Never paste a live webhook credential into a ticket,
-wiki, configuration example or test log.
-
-**Verification:** use a local controlled receiver and review destination,
-timeout, response-body and retry behavior before enabling any external URL.
+**Limits:** operator destinations do not provide a complete private-network
+destination policy. Never paste a live credential into a wiki, ticket,
+configuration example or test log.
 
 **Rollback:** disable the integration, rotate the test credential and restore
-the VM snapshot.
+the snapshot.
 
-## 8. Deferred scenarios
+## 9. Stage a fresh RHEL-compatible image root
 
-The following scenarios are intentionally not presented as deployable for this
-baseline:
+**Boundary:** A disposable, extracted and unmounted RHEL-family 9 or newer
+filesystem tree. Use the exact local RPM and SHA-256 from the candidate package
+inventory. Prepare every dependency in the image recipe before this step.
+Install and persistently enable the packaged Cronie `crond.service`; enable
+firewalld when testing the preferred RHEL `keep` profile. Do not start either
+service on the image builder. The [Deployment tutorial](Deployment-Tutorial)
+contains the complete dependency, configuration, country/ASN data and
+first-boot procedure.
 
-- any package artifact that has not passed the exact protected v4.02.15
-  lifecycle for its operating system and architecture;
-- FreeBSD coexistence with an arbitrary pre-existing PF policy, jails, PF edge
-  routing or storage protection beyond the bounded fresh-host contract;
-- strict GeoIP or ASN allow mode on a remotely administered host, because a
-  privileged lockout and rollback test is required;
-- port-specific global whitelist or SSH bypass behavior, because a privileged
-  kernel contract test is still required;
-- honeyport and shadow-alert response claims, because end-to-end packet and
-  notification evidence is incomplete;
-- replacement of an existing inline WAF or Fail2ban deployment, because
-  SysWarden's log-driven behavior is not equivalent to every existing policy;
-- automatic update from historical v4.02.8, because that binary predates the
-  embedded Ed25519 trust root and its first transition to v4.02.15 must be
-  performed with the separately verified manual package procedure;
-- disabling the package-managed Web-TUI by configuration, because the future
-  `[webtui] enabled = false` switch and conditional TCP 62027 ownership remain
-  Lot 2 work; and
-- destructive removal, because the uninstall path deletes configuration, data,
-  logs and firewall state and is not a host rollback.
+```console
+sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
+  --root /srv/image-root \
+  --rpm /srv/image-input/syswarden-4.03.2-1.x86_64.rpm \
+  --sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+```
 
-These entries can move into executable use cases only after their source change,
-compatibility tests, VM lifecycle evidence and rollback procedure are approved
-for the same release.
+**Expected observation:** exactly one RPM is installed with plugins, package
+scripts and triggers disabled. The image contains a private pending marker and
+one enabled first-boot unit that requires `crond.service`. No product binary,
+service manager, firewall tool, kernel-policy tool, cron command, network
+endpoint or process signal runs during offline staging.
+
+**Limits:** this procedure does not create or sign an ISO and does not establish
+runtime readiness. The image must complete the normal `install` and `reload`
+convergence after boot. The reference profile pins `keep`, standard blocklist
+choice `1`, reviewed country and ASN deny inputs, disabled remote monitor
+allowlisting and disabled WireGuard. An already active firewalld frontend may be
+reconciled without a service transition, while nftables remains authoritative.
+
+**Rollback:** discard and rebuild the disposable image root if the transaction
+journal reports a different artifact, altered payload, unknown state or an
+incomplete RPM transaction. Do not guess at an erase or upgrade rollback.
+
+## 10. Deferred scenarios
+
+The following are not deployable claims for this candidate:
+
+- any package missing native lifecycle evidence for its exact Linux family and
+  architecture;
+- strict GeoIP or ASN allow mode without a privileged lockout and rollback test;
+- port-specific global whitelist or SSH bypass behavior without kernel evidence;
+- honeyport or shadow-alert response without end-to-end packet and notification
+  evidence;
+- replacement of an existing inline WAF, because log-driven WAAP behavior is
+  not equivalent to inline traffic enforcement;
+- automatic first-hop update from historical v4.02.8, which predates the
+  embedded Ed25519 trust root;
+- destructive removal as a host rollback, because uninstall deletes
+  configuration, data, logs, services and firewall state.
+
+A scenario moves into the supported set only after source, compatibility,
+native lifecycle, security and rollback evidence pass for the same immutable
+release commit.

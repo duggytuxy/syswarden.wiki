@@ -1,497 +1,681 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.02.15
+> Documentation baseline: v4.03.2
 
-This tutorial is deliberately conservative. The current baseline does not have
-a completed privileged install, upgrade and rollback matrix. Perform evaluation
-only on a disposable laboratory host with an out-of-band console and a tested
-snapshot. Do not start on a remote-only or critical host.
+This tutorial describes the Linux-only v4.03.2 candidate contract. It does not
+assert that a tag or public Release exists. Use a version only after its exact
+Release inventory is public and the protected qualification is green.
 
-The historical v4.02.14 source candidate failed protected qualification run
-`31993252784` and was never tagged or published. Its native amd64 and ARM64
-package lifecycle shards completed, but FreeBSD and nftables product behavior
-was not evaluated because their harnesses stopped before trusted evidence was
-established. No sealed qualification artifact, signature, tag or public Release
-was created. v4.02.15 supersedes it and remains NO-GO until protected
-qualification passes on the exact candidate commit.
+Keep verified console or SSH recovery access before changing packages,
+firewall, SSH, HA or migration state.
 
-## 1. Target decision
+## 1. Supported package matrix
 
-| Package family | Architectures produced by the workflow | Decision for v4.02.15 |
-| :--- | :--- | :--- |
-| DEB | amd64, arm64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
-| RPM | x86_64, aarch64 | Package contents and lifecycle contracts validated; exact protected lifecycle still required before release |
-| APK | x86_64, aarch64 | Dedicated CGO-free static binaries; amd64 executes on standard Alpine musl; exact protected lifecycle still required |
-| FreeBSD package | amd64 | ABI 14, native `/usr/local`, rc.d, PF and updater contracts; exact protected VM lifecycle still required |
+| Distribution family | Architecture | Expected package |
+|---|---|---|
+| Debian or Ubuntu | amd64 | `syswarden_4.03.2_amd64.deb` |
+| Debian or Ubuntu | arm64 | `syswarden_4.03.2_arm64.deb` |
+| Fedora or RHEL family | x86_64 | `syswarden-4.03.2-1.x86_64.rpm` |
+| Fedora or RHEL family | aarch64 | `syswarden-4.03.2-1.aarch64.rpm` |
+| Alpine | x86_64 | `syswarden_4.03.2_x86_64.apk` |
+| Alpine | aarch64 | `syswarden_4.03.2_aarch64.apk` |
 
-Distribution names and package metadata are not lifecycle evidence. A target
-becomes release-qualified only after installation, service start, firewall
-checks, upgrade, second restart, rollback and uninstallation have passed on the
-same candidate.
+The workflow produces two DEB, two RPM and two APK packages. No current package
+or updater route exists outside this matrix. Native package lifecycle evidence,
+not a filename or successful cross-build, decides whether a target is releasable.
 
 ## 2. Recovery prerequisites
 
-Before any host-mutating action:
+Before installation or upgrade:
 
-1. Use a disposable VM or take a restorable host snapshot.
-2. Confirm an out-of-band console that does not depend on the protected network
-   path.
-3. Record the active SSH port and a separate recovery account.
-4. Back up `/etc/syswarden`, `/var/lib/syswarden`, `/var/log/syswarden`, SSH
-   configuration, firewall rules and relevant hardening files if they exist.
-5. Record existing systemd, OpenRC or rc.d service state.
-6. Confirm how the VM snapshot will be restored if the host loses networking.
+1. retain a verified local console or second SSH session;
+2. save `/etc/syswarden`, required list files and HA trust material;
+3. save the active firewall service state, nftables ruleset and installed package version;
+4. verify that TCP 62027 is blocked at the host boundary;
+5. verify that the rollback package and recovery channel work on a representative
+   host;
+6. record any unrelated process that already owns a path, service name or port
+   that migration cleanup may inspect.
 
-Example Linux evidence capture for a laboratory host:
+Do not rely on an HA withdrawal, package hook or remote dashboard as the only
+recovery path.
+
+## 3. Exact public release inventory
+
+A qualified v4.03.2 Release contains exactly these thirteen assets:
+
+1. `syswarden_4.03.2_amd64.deb`
+2. `syswarden_4.03.2_arm64.deb`
+3. `syswarden-4.03.2-1.x86_64.rpm`
+4. `syswarden-4.03.2-1.aarch64.rpm`
+5. `syswarden_4.03.2_x86_64.apk`
+6. `syswarden_4.03.2_aarch64.apk`
+7. `SHA256SUMS.txt`
+8. `RELEASE_SHA256SUMS.txt`
+9. `syswarden-release.tar.gz`
+10. `syswarden-sbom.spdx.json`
+11. `plumber-report.zip`
+12. `syswarden-update-manifest-v1.json`
+13. `syswarden-update-manifest-v1.json.sig`
+
+Reject a Release with a missing, duplicate or unexpected asset. The package
+checksum inventory, release checksum inventory and detached Ed25519 update
+signature must all verify before publication or installation.
+
+## 4. Verify and install one package
+
+Download exactly one package matching the host and `SHA256SUMS.txt` from the
+same Release. Verify the selected package before invoking its package manager:
+
+```console
+sha256sum --check --ignore-missing SHA256SUMS.txt
+```
+
+Stop unless the selected filename appears exactly once in the manifest and is
+reported as valid. Then run only the command matching the host:
+
+```console
+sudo apt-get install -y ./syswarden_4.03.2_amd64.deb
+sudo dnf install -y ./syswarden-4.03.2-1.x86_64.rpm
+sudo apk add --allow-untrusted ./syswarden_4.03.2_x86_64.apk
+```
+
+For APK, `--allow-untrusted` is acceptable only after the exact SHA-256 check
+has succeeded. Package installation mutates host dependencies, services,
+firewall policy, hardening and scheduled jobs. Review package scripts and use a
+disposable lifecycle host before production rollout.
+
+The historical public v4.02.8 binary predates the signed updater protocol. Its
+first hop to v4.03.2 must use a separately downloaded and checksum-verified
+Linux package.
+After a qualified signed-protocol release is installed, `syswarden update`
+verifies the canonical manifest, detached Ed25519 signature, platform identity,
+package size and SHA-256 immediately before installation.
+
+## 5. Optional RHEL-compatible image staging
+
+The repository includes a separate, opt-in image-builder extension for an
+extracted, fresh and unmounted RHEL-family 9 or newer root. It is not called by
+the normal package installation, update or reload paths.
+
+The image recipe must prepare all RPM dependencies first. The following RHEL 9
+reference uses firewalld as the preserved frontend and prepares Cronie as the
+required scheduler. The image root must be disposable and unmounted:
 
 ```bash
-sudo mkdir -p /root/syswarden-preflight
-sudo cp -a /etc/syswarden /root/syswarden-preflight/etc-syswarden 2>/dev/null || true
-sudo nft list ruleset > /root/syswarden-preflight/nftables.before 2>/dev/null || true
-sudo systemctl list-unit-files 'syswarden-*' > /root/syswarden-preflight/services.before 2>/dev/null || true
+set -euo pipefail
+IMAGE_ROOT=/srv/image-root
+CANDIDATE_RPM=/srv/image-input/syswarden-4.03.2-1.x86_64.rpm
+# Copy this value from the independently authenticated package inventory.
+EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
+
+[[ "${EXPECTED_RPM_SHA256}" =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "${EXPECTED_RPM_SHA256}" "${CANDIDATE_RPM}" | sha256sum --check --strict -
+sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
+  --preflight-root \
+  --root "${IMAGE_ROOT}"
+
+sudo dnf -y --installroot="${IMAGE_ROOT}" --releasever=9 \
+  --setopt=install_weak_deps=False install \
+  nftables ipset curl wget rsyslog cronie bash-completion \
+  wireguard-tools qrencode jq checkpolicy policycoreutils-python-utils \
+  dnf-automatic procps-ng e2fsprogs firewalld
+sudo systemctl --root="${IMAGE_ROOT}" enable crond.service firewalld.service
+sudo systemctl --root="${IMAGE_ROOT}" disable nftables.service
 ```
 
-These files are evidence, not a complete rollback. The VM snapshot remains the
-recovery mechanism for the current baseline.
+The read-only `--preflight-root` call must precede `dnf` and
+`systemctl --root`. It rejects `/`, a non-canonical or symlinked root, unsafe
+ancestor directories, mounts below the image root and live runtime markers.
+Stop on any failure. It performs no image or host mutation.
 
-## 3. Release asset verification
+The image recipe may use repositories and service-manager tooling while it
+prepares the tree. The extension itself does neither. Do not install or enable
+`iptables-services` for this profile. Unmount every temporary image-builder
+mount before invoking the extension.
 
-The package workflow is configured to publish two DEB files, two RPM files, two
-APK files, one FreeBSD package and `SHA256SUMS.txt`. The release process may also
-publish a source dependency SBOM and GitHub artifact attestations. Never infer
-that an item exists from this page; inspect the assets attached to the exact
-release.
-
-The version-specific Lot 1 public security delivery report at
-`docs/reports/LOT1_PUBLIC_SECURITY_REPORT_v4.02.15.md` in the source candidate
-records its package inventory and current release decision.
-
-The public Release inventory contains exactly 14 assets and no PDF. The local
-`output/` directory is private operator evidence and is excluded from both the
-repository candidate and every public Release.
-
-For a maintainer-approved laboratory candidate:
-
-1. Select exactly one package matching the operating system and architecture.
-2. Download that package and `SHA256SUMS.txt` from the same release.
-3. Confirm that the checksum manifest has exactly one record for the selected
-   filename.
-4. Verify the record before inspecting or installing the package.
-5. Verify an attestation only if that exact package has a published attestation.
-6. Stop if the version, architecture, checksum, attestation identity or asset
-   inventory differs from the approved release report.
-
-Never install an unverified Alpine download with `apk --allow-untrusted`.
-Starting with the historical signed-protocol floor v4.02.9, `syswarden update` requires the canonical
-`syswarden-update-manifest-v1.json` and detached Ed25519 signature, then verifies
-platform metadata, size and SHA-256 again immediately before the package
-manager. It uses a private temporary workspace. The historical v4.02.8 binary
-predates the embedded trust root, so its first hop to v4.02.15 must use the
-separately verified manual package procedure.
-
-For the first FreeBSD hop, install the standalone TXZ prerequisites before the
-package itself:
-
-```sh
-pkg install -y curl jq libqrencode rsyslog wireguard-tools
-pkg add -f ./syswarden-4.02.15.txz
-```
-
-Run `pkg add -f` only after matching the package against the exact
-`SHA256SUMS.txt` entry from the same Release. Starting from an installed
-v4.02.15, the signed updater supports FreeBSD amd64 through native `pkg`.
-
-### Install the latest verified Release
-
-The procedure below downloads exactly one package for the detected operating
-system and architecture. Use it only after that tag is visible in GitHub
-Releases and the release qualification is complete. For the first hop from
-historical v4.02.8, run it as
-`VERSION=v4.02.15 sh ./install-release.sh` after saving the block as
-`install-release.sh`; leaving `VERSION` unset selects the latest published
-Release automatically.
-
-```sh
-#!/bin/sh
-set -eu
-
-fetch_stdout() {
-    url=$1
-    if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "$url"
-    elif command -v fetch >/dev/null 2>&1; then
-        fetch -qo - "$url"
-    elif command -v wget >/dev/null 2>&1; then
-        wget -qO- "$url"
-    else
-        echo "curl, fetch or wget is required" >&2
-        exit 1
-    fi
-}
-
-download_file() {
-    url=$1
-    destination=$2
-    if command -v curl >/dev/null 2>&1; then
-        curl -fL --retry 3 -o "$destination" "$url"
-    elif command -v fetch >/dev/null 2>&1; then
-        fetch -qo "$destination" "$url"
-    elif command -v wget >/dev/null 2>&1; then
-        wget -qO "$destination" "$url"
-    else
-        echo "curl, fetch or wget is required" >&2
-        exit 1
-    fi
-}
-
-VERSION=${VERSION:-$(
-    fetch_stdout https://api.github.com/repos/duggytuxy/syswarden/releases/latest |
-        awk -F '"' '/"tag_name":/ { print $4; exit }'
-)}
-printf '%s\n' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]{2}\.[0-9]+$' || {
-    echo "invalid or missing release tag: $VERSION" >&2
-    exit 1
-}
-V_NUM=${VERSION#v}
-
-SYSTEM=$(uname -s)
-MACHINE=$(uname -m)
-case "$SYSTEM" in
-    Linux)
-        test -r /etc/os-release || {
-            echo "missing /etc/os-release" >&2
-            exit 1
-        }
-        OS_IDS=$(sed -n -e 's/^ID=//p' -e 's/^ID_LIKE=//p' /etc/os-release |
-            tr '\n' ' ' | tr -d "\"'")
-        case " $OS_IDS " in
-            *" alpine "*) FAMILY=apk ;;
-            *" debian "*|*" ubuntu "*) FAMILY=deb ;;
-            *" rhel "*|*" fedora "*|*" centos "*|*" rocky "*|*" almalinux "*) FAMILY=rpm ;;
-            *) echo "unsupported Linux family: ${OS_IDS:-unknown}" >&2; exit 1 ;;
-        esac
-        ;;
-    FreeBSD) FAMILY=txz ;;
-    *) echo "unsupported operating system: $SYSTEM" >&2; exit 1 ;;
-esac
-
-case "$FAMILY:$MACHINE" in
-    deb:x86_64|deb:amd64) PACKAGE="syswarden_${V_NUM}_amd64.deb" ;;
-    deb:aarch64|deb:arm64) PACKAGE="syswarden_${V_NUM}_arm64.deb" ;;
-    rpm:x86_64|rpm:amd64) PACKAGE="syswarden-${V_NUM}-1.x86_64.rpm" ;;
-    rpm:aarch64|rpm:arm64) PACKAGE="syswarden-${V_NUM}-1.aarch64.rpm" ;;
-    apk:x86_64|apk:amd64) PACKAGE="syswarden_${V_NUM}_x86_64.apk" ;;
-    apk:aarch64|apk:arm64) PACKAGE="syswarden_${V_NUM}_aarch64.apk" ;;
-    txz:amd64|txz:x86_64) PACKAGE="syswarden-${V_NUM}.txz" ;;
-    *) echo "unsupported architecture: $SYSTEM/$MACHINE" >&2; exit 1 ;;
-esac
-
-umask 077
-WORKDIR="syswarden-release-${VERSION}"
-mkdir "$WORKDIR"
-cd "$WORKDIR"
-BASE_URL="https://github.com/duggytuxy/syswarden/releases/download/${VERSION}"
-download_file "${BASE_URL}/${PACKAGE}" "$PACKAGE"
-download_file "${BASE_URL}/SHA256SUMS.txt" SHA256SUMS.txt
-
-MATCH_COUNT=$(awk -v file="$PACKAGE" '
-    $2 == file || $2 == ("*" file) { count++ }
-    END { print count + 0 }
-' SHA256SUMS.txt)
-test "$MATCH_COUNT" -eq 1 || {
-    echo "checksum manifest must contain exactly one entry for $PACKAGE" >&2
-    exit 1
-}
-EXPECTED=$(awk -v file="$PACKAGE" '
-    $2 == file || $2 == ("*" file) { print $1; exit }
-' SHA256SUMS.txt)
-if command -v sha256sum >/dev/null 2>&1; then
-    ACTUAL=$(sha256sum "$PACKAGE" | awk '{ print $1 }')
-else
-    ACTUAL=$(sha256 -q "$PACKAGE")
-fi
-test "$ACTUAL" = "$EXPECTED" || {
-    echo "SHA-256 verification failed for $PACKAGE" >&2
-    exit 1
-}
-echo "SHA-256 verified: $PACKAGE"
-
-if test "$(id -u)" -eq 0; then
-    ELEVATE=
-elif command -v sudo >/dev/null 2>&1; then
-    ELEVATE=sudo
-elif command -v doas >/dev/null 2>&1; then
-    ELEVATE=doas
-else
-    echo "run the installation step as root, with sudo or with doas" >&2
-    exit 1
-fi
-
-case "$FAMILY" in
-    deb) $ELEVATE apt-get install -y "./$PACKAGE" ;;
-    rpm) $ELEVATE dnf install -y "./$PACKAGE" ;;
-    apk) $ELEVATE apk add --allow-untrusted "./$PACKAGE" ;;
-    txz)
-        $ELEVATE pkg install -y curl jq libqrencode rsyslog wireguard-tools
-        $ELEVATE pkg add -f "./$PACKAGE"
-        ;;
-esac
-```
-
-The checksum must pass before `apk --allow-untrusted` is reached. The package
-post-install hook performs the initial `syswarden install`. Review the manual
-and configuration afterward; rerun the installation command only when you
-intend to reapply the configured host controls:
-
-```sh
-sudo syswarden manual
-sudo syswarden config
-sudo syswarden install
-```
-
-## 4. Source build without installation
-
-Building is the only non-installing procedure in this tutorial. It requires the
-Go version declared by the workflows, the native build prerequisites checked by
-`build.ps1`, and PowerShell. The Lot 0 environment uses the official PowerShell
-7.6.4 release.
+Verify the exact candidate RPM and invoke the extension from the source tree:
 
 ```bash
-pwsh -File ./build.ps1
+set -euo pipefail
+IMAGE_ROOT=/srv/image-root
+CANDIDATE_RPM=/srv/image-input/syswarden-4.03.2-1.x86_64.rpm
+# Copy this value from the independently authenticated package inventory.
+EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
+
+[[ "${EXPECTED_RPM_SHA256}" =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "${EXPECTED_RPM_SHA256}" "${CANDIDATE_RPM}" | sha256sum --check --strict -
+sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
+  --root "${IMAGE_ROOT}" \
+  --rpm "${CANDIDATE_RPM}" \
+  --sha256 "${EXPECTED_RPM_SHA256}"
 ```
 
-The script builds CLI, core and TUI binaries for linux/amd64, linux/arm64 and
-freebsd/amd64. A successful cross-build does not show that the binary starts on
-the target or that its package paths are correct.
+Never derive the expected digest from the candidate RPM. Obtain it from the
+separately authenticated package inventory.
 
-## 5. Package installation warning
+The extension installs that RPM with plugins, package scripts and triggers
+disabled. It does not enter the root or invoke product binaries, services,
+firewall tools, kernel-policy tools, cron, network endpoints or process signals
+during staging. A transaction journal permits bounded resume after an
+interruption; altered or unknown state fails closed.
 
-The current package post-install script runs `syswarden-cli install`
-automatically. That pipeline may:
+After the extension succeeds, prepare three image-owner source files below
+`/srv/image-input/syswarden-config`. This step must follow staging because the
+extension accepts only a fresh image at entry. Save this first block as
+`config.toml` with owner `root:root` and mode `0640`:
 
-- install operating-system dependencies;
-- modify SSH and host hardening;
-- replace or reconfigure firewall services;
-- download threat-intelligence feeds;
-- create scheduled jobs;
-- generate configuration and Web-TUI credentials;
-- enable `syswarden-core`, `syswarden-firewall` and `syswarden-webtui` services;
-- listen for Web-TUI traffic on all interfaces; and
-- restart services.
+```toml
+schema_version = 1
 
-Because those changes occur during package installation, there is no general
-remote-host install command in this baseline tutorial. Use the approved VM
-lifecycle harness and inspect the package scripts before proceeding. Do not run
-`syswarden install` again after package installation unless a reviewed test
-case explicitly requires it.
-
-## 6. Configuration layout
-
-The current modular configuration consists of:
-
-- `/etc/syswarden/config/config.toml`;
-- `/etc/syswarden/config/modules/00-core.toml`;
-- `/etc/syswarden/config/modules/10-network.toml`;
-- `/etc/syswarden/config/modules/20-security.toml`;
-- `/etc/syswarden/config/modules/30-waap.toml`;
-- `/etc/syswarden/config/modules/40-integrations.toml`; and
-- `/etc/syswarden/config/modules/99-user.toml`.
-
-Files are merged in lexical order. Keep operator overrides in `99-user.toml`.
-Back up the entire configuration directory before using the interactive editor:
-
-```bash
-sudo syswarden config
+[core]
+config_dir = "/etc/syswarden/config/modules"
+enterprise_mode = false
+log_level = "INFO"
 ```
 
-A small parseable override example is:
+Save this block as `modules/00-core.toml` with owner `root:root` and mode
+`0640`:
 
 ```toml
 [core]
-ssh_port = "22"
-
-[waap]
-enforcement_mode = "audit"
-bruteforce_logs = "/var/log/nginx/access.log"
-bruteforce_threshold = 5
-bruteforce_window_seconds = 60
-
-[integrations.ha]
-enabled = false
-peer_ips = []
-peer_port = 62026
-token = ""
-
-[integrations.bunkerweb]
-enabled = false
-
-[user]
-webtui_password = ""
+firewall_backend = "keep"
+hardening_enabled = false
+cis_l2_hardening = false
+secure_wipe_conf = false
+ssh_port = ""
 ```
 
-The `audit` WAAP mode records simulated bans instead of intentionally applying
-them. It still reads application logs and can expose sensitive payloads in local
-telemetry, so log access and retention need review.
+Save this block as `modules/10-network.toml` with owner `root:root` and mode
+`0640`:
 
-## 7. Applying an existing configuration
+<!-- syswarden-doc-toml-expect-invalid-asn -->
+```toml
+[network]
+whitelist_infra = true
+lan_subnets = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+whitelist_ips = []
+interfaces = ""
 
-`syswarden reload` validates the complete configuration before host mutation.
-On Linux, its nftables candidate is checked and committed atomically while
-preserving active dynamic bans; compatibility wrappers are idempotent and
-verified. WireGuard, log forwarding, scheduled jobs and service restarts remain
-separate host operations. A wrapper or later subsystem failure returns a
-non-zero status and does not justify printing or assuming full reload success.
+[network.geo]
+enabled = true
+blocked_countries = ["ru", "cn", "kp", "ir"]
+allowed_countries = []
 
-Before a laboratory reload:
+[network.asn]
+enabled = true
+# This intentionally invalid value blocks first boot until it is replaced.
+blocked_asns = ["REPLACE_WITH_APPROVED_HIGH_RISK_ASN"]
+allowed_asns = []
+
+[network.saas]
+allow_monitors = false
+
+[network.blocklists]
+list_choice = "1"
+custom_url = ""
+custom_url_ipv6 = ""
+custom_hash = ""
+custom_hash_ipv6 = ""
+use_spamhaus = false
+
+[network.wireguard]
+enabled = false
+port = "51820"
+subnet = ""
+```
+
+This profile selects standard blocklist choice `1`, automatic infrastructure
+protection, explicit country and ASN deny sets, no remote monitor allowlisting,
+and no WireGuard. The country values are a reviewable example, not a universal
+traffic policy. Remove a country if the deployed services require it. Replace
+the intentionally invalid ASN marker with the exact high-risk ASN values from
+the image owner's current approved risk register. Until it is replaced,
+configuration validation fails and the first-boot marker is retained. The
+repository does not assign risk labels to network operators.
+
+After replacing the ASN marker in the protected source file, publish all three
+configuration files as one directory transaction from a trusted root shell:
 
 ```bash
-sudo cp -a /etc/syswarden /root/syswarden-preflight/etc-syswarden.before-reload
-sudo nft list ruleset > /root/syswarden-preflight/nftables.before-reload
+set -euo pipefail
+umask 077
+if (( EUID != 0 )) || [[ "${GROUPS[0]}" != 0 ]]; then
+  printf '%s\n' 'Run this complete configuration publication block as root.' >&2
+  exit 1
+fi
+unset BASH_ENV ENV CDPATH GLOBIGNORE LD_PRELOAD LD_LIBRARY_PATH PYTHONPATH
+PATH=/usr/bin:/bin
+LC_ALL=C
+export PATH LC_ALL
+IMAGE_ROOT=/srv/image-root
+CONFIG_SOURCE=/srv/image-input/syswarden-config
+CONFIG_DESTINATION="${IMAGE_ROOT}/etc/syswarden/config"
+CONFIG_STAGE="${IMAGE_ROOT}/etc/syswarden/.config.pending-v1"
+CONFIG_FILES=(config.toml modules/00-core.toml modules/10-network.toml)
+
+extensions/rhel-image/stage-syswarden-rhel-image.sh \
+  --preflight-root \
+  --root "${IMAGE_ROOT}"
+for SOURCE_DIRECTORY in \
+  /srv \
+  /srv/image-input \
+  "${CONFIG_SOURCE}" \
+  "${CONFIG_SOURCE}/modules"; do
+  [[ -d "${SOURCE_DIRECTORY}" && ! -L "${SOURCE_DIRECTORY}" ]]
+  [[ "$(/usr/bin/stat -c '%u:%g' -- "${SOURCE_DIRECTORY}")" == "0:0" ]]
+  SOURCE_MODE=$(/usr/bin/stat -c '%a' -- "${SOURCE_DIRECTORY}")
+  (( (8#${SOURCE_MODE} & 8#022) == 0 ))
+done
+for CONFIG_FILE in "${CONFIG_FILES[@]}"; do
+  SOURCE_FILE="${CONFIG_SOURCE}/${CONFIG_FILE}"
+  [[ -f "${SOURCE_FILE}" && ! -L "${SOURCE_FILE}" ]]
+  [[ "$(/usr/bin/stat -c '%u:%g:%a:%h' -- "${SOURCE_FILE}")" == "0:0:640:1" ]]
+done
+
+SYSWARDEN_PARENT="${IMAGE_ROOT}/etc/syswarden"
+[[ ! -L "${SYSWARDEN_PARENT}" ]]
+[[ ! -e "${SYSWARDEN_PARENT}" || -d "${SYSWARDEN_PARENT}" ]]
+/usr/bin/install -d -o root -g root -m 0750 "${SYSWARDEN_PARENT}"
+[[ ! -e "${CONFIG_DESTINATION}" && ! -L "${CONFIG_DESTINATION}" ]]
+[[ ! -e "${CONFIG_STAGE}" && ! -L "${CONFIG_STAGE}" ]]
+/usr/bin/install -d -o root -g root -m 0750 "${CONFIG_STAGE}/modules"
+for CONFIG_FILE in "${CONFIG_FILES[@]}"; do
+  /usr/bin/install -o root -g root -m 0640 \
+    "${CONFIG_SOURCE}/${CONFIG_FILE}" "${CONFIG_STAGE}/${CONFIG_FILE}"
+  /usr/bin/cmp --silent -- \
+    "${CONFIG_SOURCE}/${CONFIG_FILE}" "${CONFIG_STAGE}/${CONFIG_FILE}"
+done
+/usr/bin/mv --no-clobber --no-target-directory \
+  "${CONFIG_STAGE}" "${CONFIG_DESTINATION}"
+[[ ! -e "${CONFIG_STAGE}" && -d "${CONFIG_DESTINATION}" && ! -L "${CONFIG_DESTINATION}" ]]
+[[ "$(/usr/bin/stat -c '%u:%g:%a' -- "${CONFIG_DESTINATION}")" == "0:0:750" ]]
+[[ "$(/usr/bin/stat -c '%u:%g:%a' -- "${CONFIG_DESTINATION}/modules")" == "0:0:750" ]]
+for CONFIG_FILE in "${CONFIG_FILES[@]}"; do
+  [[ "$(/usr/bin/stat -c '%u:%g:%a:%h' -- "${CONFIG_DESTINATION}/${CONFIG_FILE}")" == "0:0:640:1" ]]
+  /usr/bin/cmp --silent -- \
+    "${CONFIG_SOURCE}/${CONFIG_FILE}" "${CONFIG_DESTINATION}/${CONFIG_FILE}"
+done
+```
+
+If this block fails or leaves a pending directory, discard and rebuild the
+disposable image root.
+
+Every configured country and ASN requires one non-empty canonical IPv4 file
+and one non-empty canonical IPv6 file in `/etc/syswarden/lists`. For the example
+profile those names include `ru.ipv4`, `ru.ipv6`, `cn.ipv4`, `cn.ipv6`,
+`kp.ipv4`, `kp.ipv6`, `ir.ipv4`, `ir.ipv6`, plus one IPv4 and IPv6 pair named
+after each approved ASN. Replace the marker in the TOML before creating those
+filenames. Generate the
+CIDRs through an authenticated image-owner pipeline, verify an exact
+`SHA256SUMS` manifest, and publish only regular non-symlink files as root with
+mode `0640`. Each file contains one canonical IP or CIDR per line for the exact
+country or ASN and address family. Runtime validation rejects missing or empty
+files, mixed-family entries, default routes, IPv4 prefixes broader than `/24`,
+and IPv6 prefixes broader than `/64` before nftables policy publication. The
+general persistent-list grammar permits canonical private unicast ranges. For
+these country and ASN deny files, the authenticated image-owner pipeline must
+exclude private and other non-public ranges because they do not establish
+country or ASN ownership.
+
+Direct GeoIP, RADB, or single-origin ASN downloads are not authenticated
+authority for deny policy. Existing verified files are preserved instead.
+
+Publish the exact policy set as one exclusive transaction from a trusted root
+shell. The block refuses partial per-command elevation. Replace the invalid ASN
+in both the TOML and `APPROVED_ASNS` before running it:
+
+```bash
+set -euo pipefail
+umask 077
+if (( EUID != 0 )) || [[ "${GROUPS[0]}" != 0 ]]; then
+  printf '%s\n' 'Run this complete policy publication block as root.' >&2
+  exit 1
+fi
+unset BASH_ENV ENV CDPATH GLOBIGNORE LD_PRELOAD LD_LIBRARY_PATH PYTHONPATH
+PATH=/usr/bin:/bin
+LC_ALL=C
+export PATH LC_ALL
+IMAGE_ROOT=/srv/image-root
+POLICY_SOURCE=/srv/image-input/policy-lists
+extensions/rhel-image/stage-syswarden-rhel-image.sh \
+  --preflight-root \
+  --root "${IMAGE_ROOT}"
+POLICY_DESTINATION="${IMAGE_ROOT}/etc/syswarden/lists"
+POLICY_STAGE="${IMAGE_ROOT}/etc/syswarden/.lists.pending-v1"
+# Copy this value from the authenticated image-owner policy inventory.
+EXPECTED_POLICY_MANIFEST_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
+COUNTRY_CODES=(ru cn kp ir)
+APPROVED_ASNS=(REPLACE_WITH_APPROVED_HIGH_RISK_ASN)
+
+[[ "${EXPECTED_POLICY_MANIFEST_SHA256}" =~ ^[0-9a-f]{64}$ ]]
+printf '%s  %s\n' "${EXPECTED_POLICY_MANIFEST_SHA256}" \
+  "${POLICY_SOURCE}/SHA256SUMS" | /usr/bin/sha256sum --check --strict -
+
+POLICY_FILES=()
+for COUNTRY_CODE in "${COUNTRY_CODES[@]}"; do
+  [[ "${COUNTRY_CODE}" =~ ^[a-z]{2}$ ]]
+  POLICY_FILES+=("${COUNTRY_CODE}.ipv4" "${COUNTRY_CODE}.ipv6")
+done
+for APPROVED_ASN in "${APPROVED_ASNS[@]}"; do
+  [[ "${APPROVED_ASN}" =~ ^AS[1-9][0-9]{0,9}$ ]]
+  ASN_NUMBER="${APPROVED_ASN#AS}"
+  (( 10#${ASN_NUMBER} <= 4294967295 ))
+  POLICY_FILES+=("${APPROVED_ASN}.ipv4" "${APPROVED_ASN}.ipv6")
+done
+
+mapfile -t MANIFEST_LINES < "${POLICY_SOURCE}/SHA256SUMS"
+MANIFEST_FILES=()
+declare -A EXPECTED_POLICY_SET=()
+for POLICY_FILE in "${POLICY_FILES[@]}"; do
+  [[ -z "${EXPECTED_POLICY_SET[${POLICY_FILE}]+x}" ]]
+  EXPECTED_POLICY_SET["${POLICY_FILE}"]=1
+done
+declare -A MANIFEST_POLICY_SET=()
+for MANIFEST_LINE in "${MANIFEST_LINES[@]}"; do
+  [[ "${MANIFEST_LINE}" =~ ^[0-9a-f]{64}\ \ ([A-Za-z0-9]+\.(ipv4|ipv6))$ ]]
+  MANIFEST_FILE="${BASH_REMATCH[1]}"
+  [[ -z "${MANIFEST_POLICY_SET[${MANIFEST_FILE}]+x}" ]]
+  MANIFEST_POLICY_SET["${MANIFEST_FILE}"]=1
+  MANIFEST_FILES+=("${MANIFEST_FILE}")
+done
+(( ${#EXPECTED_POLICY_SET[@]} == ${#MANIFEST_POLICY_SET[@]} ))
+for POLICY_FILE in "${POLICY_FILES[@]}"; do
+  [[ -n "${MANIFEST_POLICY_SET[${POLICY_FILE}]+x}" ]]
+done
+
+(
+  cd "${POLICY_SOURCE}"
+  /usr/bin/sha256sum --check --strict SHA256SUMS
+)
+[[ ! -e "${POLICY_DESTINATION}" && ! -L "${POLICY_DESTINATION}" ]]
+[[ ! -e "${POLICY_STAGE}" && ! -L "${POLICY_STAGE}" ]]
+/usr/bin/install -d -o root -g root -m 0750 "${POLICY_STAGE}"
+for POLICY_FILE in "${POLICY_FILES[@]}"; do
+  [[ -f "${POLICY_SOURCE}/${POLICY_FILE}" && ! -L "${POLICY_SOURCE}/${POLICY_FILE}" ]]
+  /usr/bin/install -o root -g root -m 0640 \
+    "${POLICY_SOURCE}/${POLICY_FILE}" "${POLICY_STAGE}/${POLICY_FILE}"
+done
+/usr/bin/install -o root -g root -m 0640 \
+  "${POLICY_SOURCE}/SHA256SUMS" "${POLICY_STAGE}/SHA256SUMS"
+printf '%s  %s\n' "${EXPECTED_POLICY_MANIFEST_SHA256}" \
+  "${POLICY_STAGE}/SHA256SUMS" | /usr/bin/sha256sum --check --strict -
+(
+  cd "${POLICY_STAGE}"
+  /usr/bin/sha256sum --check --strict SHA256SUMS
+)
+/usr/bin/mv --no-clobber --no-target-directory \
+  "${POLICY_STAGE}" "${POLICY_DESTINATION}"
+[[ ! -e "${POLICY_STAGE}" && -d "${POLICY_DESTINATION}" && ! -L "${POLICY_DESTINATION}" ]]
+printf '%s  %s\n' "${EXPECTED_POLICY_MANIFEST_SHA256}" \
+  "${POLICY_DESTINATION}/SHA256SUMS" | /usr/bin/sha256sum --check --strict -
+(
+  cd "${POLICY_DESTINATION}"
+  /usr/bin/sha256sum --check --strict SHA256SUMS
+)
+```
+
+The block copies no glob and no unlisted input. If it fails or leaves a pending
+directory, discard and rebuild the disposable image root.
+
+The extension enables a marker-guarded unit that requires `crond.service`. On
+the real first boot, the normal `install` and `reload` workflows validate the
+configuration, prove a live enabled Cronie provider, preserve the active
+firewalld frontend through `keep`, and converge runtime state. nftables remains
+the authoritative SysWarden policy engine.
+
+Run the image builder's normal SELinux relabel, ownership, bootloader, package
+inventory and ISO assembly steps. Boot a disposable target and verify:
+
+```console
+sudo systemctl is-active crond.service firewalld.service
+sudo systemctl is-enabled crond.service firewalld.service
+sudo systemctl status syswarden-image-firstboot.service
+sudo journalctl -u syswarden-image-firstboot.service --no-pager
+sudo syswarden config validate --path /etc/syswarden/config
+sudo nft -j list table inet syswarden
+sudo test ! -e /var/lib/syswarden/image/firstboot.pending
+```
+
+Confirm recovery access and expected business traffic before reusing the image
+recipe. A failed first-boot unit retains its marker and retries on the next
+boot; correct the cause rather than deleting the marker.
+
+Offline staging is not runtime-readiness evidence. ISO assembly, signing,
+bootloader integration and target-host validation remain separate image-builder
+responsibilities. See the repository extension README for the complete boundary
+and recovery contract.
+
+## 6. Safe upgrade offboarding
+
+The current product has no network terminal service. Upgrade qualification must
+prove that verified historical SysWarden-owned listener, credential, browser
+asset and service state is removed while unrelated configuration and unrelated
+processes are preserved.
+
+After upgrade:
+
+1. confirm the package owns no TCP 62027 listener or firewall permission;
+2. confirm only the native local TUI entry point remains;
+3. confirm no remote PTY, browser asset or token-management route remains;
+4. confirm an unrelated process using the same numeric port was not stopped;
+5. confirm unrelated configuration was not deleted;
+6. confirm the core, authoritative nftables policy and selected firewall service
+   state pass their normal health checks.
+
+A downgrade is an emergency operation and can restore an older network surface.
+Keep TCP 62027 blocked at the host boundary and do not restore retired
+authentication material.
+
+## 7. Configuration layout
+
+The modular root is `/etc/syswarden/config`. Later module filenames have higher
+precedence. Back up the complete directory, validate the candidate and inspect
+the effective diff before applying it.
+
+```console
+sudo syswarden config validate
+sudo syswarden config
 sudo syswarden reload
 ```
 
-Verify connectivity from the console, inspect the active ruleset and confirm
-the services after the command. Restore the VM snapshot if firewall or network
-state differs unexpectedly; do not rely on a second reload as a recovery plan.
+### Firewall service selection
 
-## 8. User interfaces and ports
+`core.firewall_backend` accepts `keep`, `nftables` or `iptables`:
 
-The local dashboard opens no network listener:
+- `keep` is the default and performs no firewall service transition, but
+  refuses policy mutation while an iptables-services or netfilter-persistent
+  service is active or enabled;
+- `nftables` validates that `nftables.service` is already active and enabled
+  and refuses any active or enabled firewalld, UFW, iptables-services or
+  netfilter-persistent frontend;
+- `iptables` remains parseable for configuration compatibility, but operational
+  firewall policy mutation paths reject it in v4.03.2 before changing
+  persistent policy inputs or kernel firewall state.
 
-```bash
-sudo syswarden tui
-```
+Operational policy mutation requires an active, unambiguous supported service
+manager. Package hooks running with no service-manager runtime defer `install`
+and `reload` instead of invoking host firewall or kernel tools.
 
-The Web-TUI is a separate HTTPS/WebSocket service. Its command default is
-`0.0.0.0:62027`. It generates an in-memory self-signed certificate and accepts
-a shared token through Basic authentication, a cookie or a legacy URL query
-parameter. Prefer a loopback or management-network bind in a laboratory:
+The packaged candidate always validates and commits the authoritative
+SysWarden nftables policy. If exactly one supported firewalld or UFW frontend is
+already active, SysWarden may reconcile only bounded owned compatibility rules.
+Installed but inactive frontends are not activated. Automatic service migration
+is outside the qualified v4.03.2 contract. Prepare and verify any required
+service change through an independent recovery procedure before selecting
+`nftables`, then run `syswarden reload` from a verified recovery session.
 
-```bash
-sudo syswarden web-tui --bind 127.0.0.1:62027 --token REPLACE_WITH_A_RANDOM_LAB_TOKEN
-```
+WireGuard requires the explicit `nftables` backend. The bounded firewalld and
+UFW compatibility path does not open the WireGuard UDP port or forwarding
+rules. Active firewalld and UFW target-host execution remains outside the
+qualified evidence.
 
-Do not place the token in a URL, shell history or log. The generated service
-currently starts the default bind rather than the example override, so review
-and isolate the service before enabling it.
+Use `syswarden config migrate` for the structured migration path. The compatible
+`syswarden migrate-config` alias remains available. With `--dry-run`, migration
+validates without modifying either source or destination filesystem state.
 
-## 9. High availability
+A historical `SYSWARDEN_FIREWALL_BACKEND="firewalld"` value migrates to
+`core.firewall_backend = "keep"`, preserving the existing service without an
+automatic transition. A historical configuration that enables WireGuard with
+any backend other than `nftables` is rejected for explicit operator remediation
+rather than silently changing the backend choice.
 
-HA is optional. Its default API port is TCP `62026`, and the installer schedules
-a one-way `ha-sync` push every 30 minutes. The HA API requires TLS 1.3 and uses
-a persistent self-signed identity. On its first enabled start, it creates
-`/var/lib/syswarden/ha/server.crt` and `/var/lib/syswarden/ha/server.key`, then
-reuses that identity across restarts. The generated certificate is valid for
-one year. Replace the certificate and key during a controlled maintenance
-window before expiry, then redistribute only the new `server.crt`. Never copy
-`server.key` to a client.
-
-The native TUI and `syswarden ha-sync` verify HA peer certificates. They use
-`/etc/syswarden/ha-ca.pem` as an exclusive trust pool when that bundle exists
-and otherwise use the system trust roots. For the default self-signed
-deployment, transfer each peer's public `server.crt` through a trusted
-out-of-band channel, verify its fingerprint, and add it to every client host's
-bundle. Restart the TUI and the next `ha-sync` process after trust changes. The
-peer address must match a DNS name or IP address in the certificate. A malformed
-explicit bundle fails closed. Every HA route requires the bearer token, and an
-empty token prevents the listener from starting.
-
-Laboratory configuration example:
+Minimal authenticated HA configuration:
 
 ```toml
 [integrations.ha]
 enabled = true
-peer_ips = ["192.0.2.11"]
+peer_ips = ["192.0.2.10", "192.0.2.11"]
 peer_port = 62026
-token = "REPLACE_WITH_A_RANDOM_SHARED_LAB_TOKEN"
+token = "replace-with-a-secret-from-a-protected-channel"
 
 [integrations.bunkerweb]
-enabled = false
+enabled = true
 ```
 
-After both peers have isolated management connectivity and matching tokens,
-missing local blocklist entries can be pushed to the configured peer:
+Do not commit a real token. Exact peer IPs may be dialed. Canonical CIDRs
+authorize inbound peers only and are never outbound destinations. If
+`/etc/syswarden/ha-ca.pem` exists, clients use it as the exclusive HA trust
+pool; otherwise they use system trust roots.
 
-```bash
-sudo syswarden ha-sync
+## 8. User interfaces and ports
+
+Launch the dashboard from a trusted local console or SSH terminal:
+
+```console
+sudo syswarden tui
 ```
 
-One invocation pushes locally known durable IP and CIDR entries that are
-missing on the exact configured peer. Configure and schedule each node against
-the other for bidirectional exchange, and verify both list files and kernel
-sets. Requests use TLS 1.3, the bearer token, bounded timeouts and bounded
-retries. Disabling BunkerWeb leaves this authenticated node-to-node exchange
-available; it disables only the enriched partner TTL, batch and provenance
-contract. See [BunkerWeb integration](BunkerWeb-Integration) before enabling
-those extensions.
+The TUI reads local telemetry and HA status in the invoking terminal. It opens
+no listening socket. SysWarden owns no listener or generated firewall permission
+on TCP 62027.
 
-## 10. SIEM and webhook limitations
+The authenticated HA API uses TLS 1.3 and configurable TCP port 62026 by
+default. Every HA route requires the bearer token. An empty or whitespace-padded
+token prevents activation.
 
-SIEM forwarding writes an rsyslog configuration. UDP and cleartext TCP modes
-exist. When a CA path is supplied, the current template still selects anonymous
-TLS authentication, so it does not authenticate the receiving SIEM identity.
+## 9. HA dialect and ownership
 
-Webhook URLs are used as operator-supplied destinations without a complete
-private-network destination policy. Use only a dedicated laboratory endpoint
-and avoid credentials in documentation. For example:
+For each peer and serialized synchronization cycle, use one authenticated
+`GET /ha/status` to select the dialect. Enriched operations require both
+`sync_ttl` and `sync_provenance`. Missing, partial, malformed or failed
+capabilities stop the handoff for that peer and never relax TLS or bearer
+authentication.
 
-```toml
-[integrations.webhooks]
-enabled = false
-discord_url = "https://example.invalid/discord-webhook"
-teams_url = "https://example.invalid/teams-webhook"
-slack_url = "https://example.invalid/slack-webhook"
+The ownership stores are intentionally separate:
+
+- `DELETE {"bans": [...]}` removes provenance ledger entries only;
+- `DELETE {"ips": [...]}` explicitly removes historical static entries;
+- neither delete cascades to another peer;
+- the integrator cleans only addresses present in its durable, peer-specific
+  record of historical submissions;
+- ownership is never inferred from `GET /ha/sync`, provenance pagination or an
+  effective union returned by a peer.
+
+## 10. Cluster migration fence
+
+The operator, not the integrator, supplies the complete member and external
+legacy-writer inventory. One trusted control host creates one canonical
+activation manifest and distributes the same protected file to every member and
+to the integrator:
+
+```console
+sudo syswarden ha-fence manifest create \
+  --inventory /root/syswarden-ha-inventory.json \
+  --output /root/syswarden-ha-manifest.json \
+  --assert-complete
+sudo syswarden ha-fence manifest verify \
+  --manifest /root/syswarden-ha-manifest.json
+sudo syswarden ha-fence engage \
+  --manifest /root/syswarden-ha-manifest.json
+sudo syswarden ha-fence status --json
 ```
+
+The capability `native_sync_fence_v1` means only that a node understands the
+schema. The proof is the fresh, dynamic and challenge-bound
+`native_sync_fence` object returned by the exact member over the verified TLS
+connection.
+
+The integrator accepts proof only when `state` is `active_drained`, challenge,
+leaf identity, server instance, generation and condition are stable, and the
+following operator-manifest values match exactly:
+
+- `epoch`;
+- `membership_sha256`;
+- `legacy_writer_inventory_sha256`.
+
+These values are opaque, case-sensitive strings. The integrator compares exact
+strings and does not recalculate digests or reimplement canonicalization. The
+response header `X-SysWarden-HA-Fence-Condition` must equal the JSON `condition`
+value from the same response.
+
+Every historical static cleanup request sends the observed condition in
+`X-SysWarden-HA-Fence-Condition`. A missing condition receives HTTP 428, a
+malformed condition receives HTTP 400 and a stale condition receives HTTP 412.
+All three reject without mutation. HTTP 412 means that the fence changed; stop,
+refresh the complete all-member proof and require an operator decision.
+
+An unreachable member, changed inventory, changed certificate, restarted server
+instance, changed generation, blind interval or reappearing address resets the
+observation. A one-hour continuous absence window across every declared peer is
+supporting evidence only. It is never proof of drain and never permits claim
+release from a partial view.
+
+Fence release requires the unchanged manifest and durable terminal closure
+evidence for every declared external writer:
+
+```console
+sudo syswarden ha-fence release \
+  --manifest /root/syswarden-ha-manifest.json \
+  --writer-closure /root/syswarden-ha-writer-closure.json
+```
+
+Before the v4.03.2 freeze, the BunkerWeb partner must provide written
+confirmation against the exact frozen contract. No unexplained
+partner-attributable static residue may remain.
+
+See [BunkerWeb integration](BunkerWeb-Integration) for the full integrator
+contract.
 
 ## 11. Command inventory
 
-Use `syswarden --help` and command-specific help for argument and flag details.
-The current source commands are:
+The table lists product commands only. Cobra help and shell-completion utilities
+remain available separately.
 
-| Command | Current purpose or warning |
-| :--- | :--- |
-| `alerts` | Display alert streams |
-| `allow-ssh` | Add an SSH exception; kernel port behavior still needs a privileged contract test |
-| `audit` | Run a local operational diagnostic, not a regulatory assessment |
-| `block` / `unblock` | Change the persistent block registry |
-| `check` | Inspect one address |
-| `config` / `config-get` | Edit or read modular configuration |
-| `ha-sync` | Push missing local blocklist entries to configured peers |
+| Command | Purpose |
+|---|---|
+| `alerts` | Stream kernel and WAAP alert events |
+| `allow-ssh` | Add an address to the SSH exception registry |
+| `audit` | Run a bounded local operational diagnostic |
+| `block` | Add addresses or CIDRs to the persistent blocklist |
+| `check` | Inspect recorded firewall state for an address |
+| `config` | Validate, inspect and migrate modular configuration |
+| `config-get` | Read one effective configuration key |
+| `ha-fence` | Administer a cluster migration fence |
+| `ha-sync` | Push missing local durable entries to exact peers |
 | `install` | Run the host-mutating installation pipeline |
-| `list` | Display manual registries |
-| `manual` | Display the embedded operator reference |
-| `migrate-config` | Convert a legacy flat configuration |
+| `list` | Display local registries and active HA bans |
+| `manual` | Display the built-in operator reference |
+| `migrate-config` | Run the compatible configuration migration entry point |
 | `reload` | Reapply policy and normally restart the core |
-| `revoke-ssh` | Remove an SSH exception |
-| `tui` | Launch the local terminal dashboard |
-| `uninstall` | Delete services, rules, configuration, state and logs |
-| `unwhitelist` / `whitelist` | Change the persistent whitelist |
-| `update` | Install a newer release only after verifying its signed Ed25519 update manifest, exact platform metadata, size and SHA-256; the first upgrade from historical v4.02.8 to v4.02.15 remains manual, then signed FreeBSD amd64 updates are supported |
-| `update-feeds` | Download feeds and reapply policy |
-| `web-token` | Display the configured Web-TUI token. If none exists, generate and persist one and request the platform service restart. `--rotate` persists a replacement; a restart failure returns a nonzero partial-state error. |
-| `web-tui` | Start the network-facing dashboard |
+| `revoke-ssh` | Remove an address from the SSH exception registry |
+| `tui` | Launch the native local terminal dashboard |
+| `unblock` | Remove addresses or CIDRs from the blocklist |
+| `uninstall` | Delete SysWarden services, rules, configuration, data and logs |
+| `unwhitelist` | Remove addresses or CIDRs from the whitelist |
+| `update` | Install an update verified by the signed manifest |
+| `update-feeds` | Download configured feeds and reapply firewall policy |
+| `whitelist` | Add addresses or CIDRs to the persistent whitelist |
 | `whitelist-infra` | Detect and add local infrastructure addresses |
 
-There is no `enroll` command.
+Use `syswarden <command> --help` before any host-mutating action.
 
 ## 12. Audit and removal
 
-```bash
-sudo syswarden audit
-```
+`syswarden audit` is a bounded local diagnostic. It does not certify compliance.
+`syswarden uninstall` deletes SysWarden configuration, data, logs, services and
+firewall state. It is not a general host rollback. Back up required material,
+retain console access and verify unrelated host state before removal.
 
-The audit command checks local services, files, logs and firewall observations.
-Its output is an operational diagnostic and is not an ISO 27001, NIS2, CRA or
-CIS certification.
-
-`syswarden uninstall` deletes `/etc/syswarden`, state, logs, services and
-SysWarden firewall tables. It also removes selected hardening files and does not
-restore every earlier host setting. Do not execute it without an approved
-backup, snapshot, console and data-retention decision. Restoring the VM snapshot
-is the documented recovery method for this baseline.
-
-On FreeBSD, use `syswarden uninstall` rather than raw `pkg delete`. The package
-manager can remove the payload even when a pre-deinstall recovery script exits
-nonzero, and `pkg delete -D` skips package scripts entirely. Neither raw command
-proves that PF and other package-owned host state were restored.
+Continue with the [bounded use cases](Use-cases) before production rollout.
