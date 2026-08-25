@@ -13,7 +13,7 @@ v4.03.2 remains a candidate until every protected gate passes on the exact
 merged commit. This wiki does not authorize a tag or public Release.
 
 LOT 2 combines the completed LOT 2A Linux-only surface reduction, LOT 2B
-six-package reproducibility and LOT 2S bounded security remediation. Its
+three-package reproducibility and LOT 2S bounded security remediation. Its
 technical closure becomes effective only for the exact merged commit that
 passes the protected main and qualification gates. Closing LOT 2 remains
 separate from publication and does not authorize a tag or public Release.
@@ -40,19 +40,19 @@ separate from publication and does not authorize a tag or public Release.
 
 ## Supported release boundary
 
-The v4.03.2 contract targets six candidate Linux packages:
+The v4.03.2 contract targets three candidate Linux packages:
 
 | Package family | Architectures | Package count |
 |---|---|---:|
-| DEB | amd64, arm64 | 2 |
-| RPM | x86_64, aarch64 | 2 |
-| APK | x86_64, aarch64 | 2 |
+| DEB | amd64 | 1 |
+| RPM | x86_64 | 1 |
+| APK | x86_64 | 1 |
 
-The complete public Release contains exactly thirteen assets: the six packages,
+The complete public Release contains exactly ten assets: the three packages,
 two checksum inventories, one release archive, one SPDX SBOM, one qualification
 evidence archive, one signed update manifest and its detached Ed25519 signature.
-No package or updater route exists outside the Linux matrix. ARM64 qualification
-uses a native runner rather than CPU emulation.
+No package, updater or qualification route exists outside this AMD64/x86_64
+Linux matrix.
 
 ## Product boundary
 
@@ -123,10 +123,10 @@ frozen contract and no unexplained partner-attributable static residue.
 
 ## Release status
 
-Publication remains blocked until source, security, native AMD64 and ARM64
-package lifecycles, isolated nftables qualification, documentation truth,
-signed-update verification, partner migration acceptance and the exact
-thirteen-asset inventory all pass on one immutable commit.
+Publication remains blocked until source, security, native AMD64 package
+lifecycles, isolated nftables qualification, documentation truth, signed-update
+verification, partner migration acceptance and the exact ten-asset inventory
+all pass on one immutable commit.
 
 No statement in this wiki is a regulatory certification, performance guarantee
 or support claim for an unlisted distribution or incomplete HA topology.

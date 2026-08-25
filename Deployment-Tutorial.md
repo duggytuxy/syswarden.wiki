@@ -15,16 +15,14 @@ firewall, SSH, HA or migration state.
 | Distribution family | Architecture | Expected package |
 |---|---|---|
 | Debian or Ubuntu | amd64 | `syswarden_4.03.2_amd64.deb` |
-| Debian or Ubuntu | arm64 | `syswarden_4.03.2_arm64.deb` |
 | Fedora or RHEL family | x86_64 | `syswarden-4.03.2-1.x86_64.rpm` |
-| Fedora or RHEL family | aarch64 | `syswarden-4.03.2-1.aarch64.rpm` |
 | Alpine | x86_64 | `syswarden_4.03.2_x86_64.apk` |
-| Alpine | aarch64 | `syswarden_4.03.2_aarch64.apk` |
 
-The package workflow is configured to generate two DEB, two RPM and two APK
-packages plus `SHA256SUMS.txt`. No current package or updater route exists
-outside this matrix. Native package lifecycle evidence, not a filename or
-successful cross-build, decides whether a target is releasable.
+The package workflow is configured to generate one DEB, one RPM and one APK
+package plus `SHA256SUMS.txt`. No current package, updater or qualification
+route exists outside this AMD64/x86_64 matrix. Native package lifecycle
+evidence, not a filename or successful build, decides whether a target is
+releasable.
 
 ## 2. Recovery prerequisites
 
@@ -44,21 +42,18 @@ recovery path.
 
 ## 3. Exact public release inventory
 
-A qualified v4.03.2 Release contains exactly these thirteen assets:
+A qualified v4.03.2 Release contains exactly these ten assets:
 
 1. `syswarden_4.03.2_amd64.deb`
-2. `syswarden_4.03.2_arm64.deb`
-3. `syswarden-4.03.2-1.x86_64.rpm`
-4. `syswarden-4.03.2-1.aarch64.rpm`
-5. `syswarden_4.03.2_x86_64.apk`
-6. `syswarden_4.03.2_aarch64.apk`
-7. `SHA256SUMS.txt`
-8. `RELEASE_SHA256SUMS.txt`
-9. `syswarden-release.tar.gz`
-10. `syswarden-sbom.spdx.json`
-11. `plumber-report.zip`
-12. `syswarden-update-manifest-v1.json`
-13. `syswarden-update-manifest-v1.json.sig`
+2. `syswarden-4.03.2-1.x86_64.rpm`
+3. `syswarden_4.03.2_x86_64.apk`
+4. `SHA256SUMS.txt`
+5. `RELEASE_SHA256SUMS.txt`
+6. `syswarden-release.tar.gz`
+7. `syswarden-sbom.spdx.json`
+8. `plumber-report.zip`
+9. `syswarden-update-manifest-v1.json`
+10. `syswarden-update-manifest-v1.json.sig`
 
 Reject a Release with a missing, duplicate or unexpected asset. The package
 checksum inventory, release checksum inventory and detached Ed25519 update

@@ -31,7 +31,7 @@ The supported source and destination for this page are exact:
 | Source operating system | Debian 13 |
 | Source package | `syswarden` version `4.02.8` |
 | Destination package | `syswarden` version `4.03.2` |
-| Destination architecture | `amd64` or `arm64`, matching the host |
+| Destination architecture | `amd64` |
 | Service manager | Active systemd on the live VPS |
 | Recovery method | Provider or hypervisor snapshot, with console access |
 
@@ -64,7 +64,7 @@ Stop before installing the candidate if any condition below is true:
 6. An `apt`, `apt-get`, `dpkg` or unattended-upgrade process is already active.
    Never delete package-manager lock files.
 7. The public v4.03.2 Release is missing, draft, prerelease, or has an asset
-   inventory different from the exact thirteen-file inventory in this page.
+   inventory different from the exact ten-file inventory in this page.
 8. The remote `v4.03.2` tag, provenance attestation, approved SHA-256 value,
    release checksum record and local package digest do not all agree.
 9. DEB package name, version, architecture, dependencies or control-script
@@ -527,15 +527,12 @@ printf '%s\n' \
   RELEASE_SHA256SUMS.txt \
   SHA256SUMS.txt \
   plumber-report.zip \
-  syswarden-4.03.2-1.aarch64.rpm \
   syswarden-4.03.2-1.x86_64.rpm \
   syswarden-release.tar.gz \
   syswarden-sbom.spdx.json \
   syswarden-update-manifest-v1.json \
   syswarden-update-manifest-v1.json.sig \
-  syswarden_4.03.2_aarch64.apk \
   syswarden_4.03.2_amd64.deb \
-  syswarden_4.03.2_arm64.deb \
   syswarden_4.03.2_x86_64.apk \
   > "${RELEASE_DIR}/expected-assets.txt"
 diff --unified \
@@ -544,22 +541,19 @@ diff --unified \
 ```
 
 The fail-closed diff must produce no output. It compares the public Release
-against exactly these thirteen entries, in this order, with no extras or
+against exactly these ten entries, in this order, with no extras or
 duplicates:
 
 1. `RELEASE_SHA256SUMS.txt`
 2. `SHA256SUMS.txt`
 3. `plumber-report.zip`
-4. `syswarden-4.03.2-1.aarch64.rpm`
-5. `syswarden-4.03.2-1.x86_64.rpm`
-6. `syswarden-release.tar.gz`
-7. `syswarden-sbom.spdx.json`
-8. `syswarden-update-manifest-v1.json`
-9. `syswarden-update-manifest-v1.json.sig`
-10. `syswarden_4.03.2_aarch64.apk`
-11. `syswarden_4.03.2_amd64.deb`
-12. `syswarden_4.03.2_arm64.deb`
-13. `syswarden_4.03.2_x86_64.apk`
+4. `syswarden-4.03.2-1.x86_64.rpm`
+5. `syswarden-release.tar.gz`
+6. `syswarden-sbom.spdx.json`
+7. `syswarden-update-manifest-v1.json`
+8. `syswarden-update-manifest-v1.json.sig`
+9. `syswarden_4.03.2_amd64.deb`
+10. `syswarden_4.03.2_x86_64.apk`
 
 ### 5.4 Download and verify the selected DEB
 
@@ -567,14 +561,11 @@ Select the package from the target architecture. Never infer architecture from
 the workstation:
 
 ```bash
-# Replace this only with the previously recorded target value: amd64 or arm64.
+# Replace this only with the previously recorded target value: amd64.
 TARGET_ARCH=REPLACE_WITH_RECORDED_TARGET_ARCH
-case "${TARGET_ARCH}" in amd64|arm64) ;; *) exit 1 ;; esac
+test "${TARGET_ARCH}" = amd64
 DEB_NAME="syswarden_4.03.2_${TARGET_ARCH}.deb"
-case "${TARGET_ARCH}" in
-  amd64) PR109_DEB_SHA256=1d9dea8eecfce21d708ea27861c487b4aa53401bc96913aa06530f11561c4227 ;;
-  arm64) PR109_DEB_SHA256=63454d81aaf5a985001a072d98d879da31b98243e49507156a6322ba3c1df100 ;;
-esac
+PR109_DEB_SHA256=1d9dea8eecfce21d708ea27861c487b4aa53401bc96913aa06530f11561c4227
 
 gh release download v4.03.2 --repo duggytuxy/syswarden \
   --dir "${RELEASE_DIR}" \
@@ -650,8 +641,7 @@ EXPECTED_DEB_SHA256=REPLACE_WITH_APPROVED_64_LOWERCASE_HEX_DIGEST
 test "$(printf '%s' "${EXPECTED_DEB_SHA256}" | grep -Ec '^[0-9a-f]{64}$')" -eq 1
 printf '%s  %s\n' "${EXPECTED_DEB_SHA256}" "${DEB_NAME}" | \
   sha256sum --check --strict -
-test "$(dpkg --print-architecture)" = amd64 || \
-  test "$(dpkg --print-architecture)" = arm64
+test "$(dpkg --print-architecture)" = amd64
 test "$(dpkg-deb --field "${DEB_NAME}" Package)" = syswarden
 test "$(dpkg-deb --field "${DEB_NAME}" Version)" = 4.03.2
 test "$(dpkg-deb --field "${DEB_NAME}" Architecture)" = "$(dpkg --print-architecture)"

@@ -6,7 +6,7 @@
 These scenarios are laboratory procedures, not protection or certification
 claims. Start with the recovery prerequisites in the
 [deployment tutorial](Deployment-Tutorial). Use Linux hosts matching one of the
-six candidate packages and retain verified console access.
+three candidate packages and retain verified console access.
 
 ## 1. Observe one web log in WAAP audit mode
 
