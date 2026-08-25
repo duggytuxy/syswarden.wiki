@@ -23,6 +23,12 @@ separate from publication and does not authorize a tag or public Release.
 - [Deployment tutorial](Deployment-Tutorial) covers the supported package
   matrix, exact release inventory, verified installation, optional image
   staging, configuration, upgrade safety and command inventory.
+- [Historical v4.02.8 to v4.03.2 migration](Migration-v4.02.8-to-v4.03.2)
+  provides the Debian 13 first-hop runbook, rollback and interrupted-package
+  recovery boundary.
+- [RHEL 9+ image extensions](RHEL-9-Image-Extensions) distinguishes the
+  available offline staging extension from the planned runtime-only package
+  integration profile.
 - [BunkerWeb integration](BunkerWeb-Integration) defines the authenticated HA
   dialect, ownership model and cluster migration fence.
 - [Bounded use cases](Use-cases) provides laboratory procedures with explicit
@@ -76,6 +82,9 @@ uses a native runner rather than CPU emulation.
   checksum-bound RPM into a fresh unmounted image root without package scripts
   or triggers, then defers runtime convergence to a marker-guarded first boot.
   Offline staging is not runtime-readiness evidence.
+- A separate runtime-only Go and package-owned host-integration extension is a
+  planned design boundary only. It has no shipped source or operator procedure
+  in v4.03.2.
 - WAAP analyzes configured logs after the application writes them. SysWarden is
   not an inline HTTP proxy and does not sanitize request traffic.
 - `syswarden tui` runs inside the invoking local console or SSH terminal. It

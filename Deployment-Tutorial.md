@@ -21,9 +21,10 @@ firewall, SSH, HA or migration state.
 | Alpine | x86_64 | `syswarden_4.03.2_x86_64.apk` |
 | Alpine | aarch64 | `syswarden_4.03.2_aarch64.apk` |
 
-The workflow produces two DEB, two RPM and two APK packages. No current package
-or updater route exists outside this matrix. Native package lifecycle evidence,
-not a filename or successful cross-build, decides whether a target is releasable.
+The package workflow is configured to generate two DEB, two RPM and two APK
+packages plus `SHA256SUMS.txt`. No current package or updater route exists
+outside this matrix. Native package lifecycle evidence, not a filename or
+successful cross-build, decides whether a target is releasable.
 
 ## 2. Recovery prerequisites
 
@@ -89,11 +90,18 @@ disposable lifecycle host before production rollout.
 The historical public v4.02.8 binary predates the signed updater protocol. Its
 first hop to v4.03.2 must use a separately downloaded and checksum-verified
 Linux package.
+Use the dedicated
+[historical v4.02.8 to v4.03.2 migration runbook](Migration-v4.02.8-to-v4.03.2)
+for the Debian 13 backup, provenance, acceptance and rollback sequence.
 After a qualified signed-protocol release is installed, `syswarden update`
 verifies the canonical manifest, detached Ed25519 signature, platform identity,
 package size and SHA-256 immediately before installation.
 
 ## 5. Optional RHEL-compatible image staging
+
+The [RHEL 9+ image extensions](RHEL-9-Image-Extensions) page records the exact
+availability boundary. Only the offline RPM staging extension described below
+exists in v4.03.2.
 
 The repository includes a separate, opt-in image-builder extension for an
 extracted, fresh and unmounted RHEL-family 9 or newer root. It is not called by
@@ -474,11 +482,20 @@ The modular root is `/etc/syswarden/config`. Later module filenames have higher
 precedence. Back up the complete directory, validate the candidate and inspect
 the effective diff before applying it.
 
+`schema_version = 1` is the current modular schema. When `schema_version` is
+absent, the configuration is treated as historical input. An explicit future,
+negative or non-integer schema version fails closed.
+
 ```console
-sudo syswarden config validate
+sudo syswarden config validate --path /etc/syswarden/config
 sudo syswarden config
 sudo syswarden reload
 ```
+
+`syswarden config validate` is read-only. All unknown and deprecated keys are
+reported as diagnostics; a semantic or structural violation still fails
+validation. The CLI validator and core loader enforce the same semantic matrix,
+including SSH/HA port separation while WireGuard is enabled.
 
 ### Firewall service selection
 
@@ -511,15 +528,64 @@ UFW compatibility path does not open the WireGuard UDP port or forwarding
 rules. Active firewalld and UFW target-host execution remains outside the
 qualified evidence.
 
-Use `syswarden config migrate` for the structured migration path. The compatible
-`syswarden migrate-config` alias remains available. With `--dry-run`, migration
-validates without modifying either source or destination filesystem state.
+Use `syswarden config migrate` for the structured migration path. Preview it
+with `--dry-run` before publishing any file. `syswarden config migrate --dry-run`
+performs zero source or destination writes, including when a previous migration
+transaction requires recovery. `syswarden migrate-config` remains a
+compatibility alias with the same transactional and dry-run contract.
 
 A historical `SYSWARDEN_FIREWALL_BACKEND="firewalld"` value migrates to
 `core.firewall_backend = "keep"`, preserving the existing service without an
 automatic transition. A historical configuration that enables WireGuard with
 any backend other than `nftables` is rejected for explicit operator remediation
 rather than silently changing the backend choice.
+
+The official SaaS monitor setting is disabled unless explicitly enabled:
+
+```toml
+[network.saas]
+allow_monitors = false
+```
+
+`network.saas.allow_monitors` takes precedence over the deprecated
+`integrations.saas.enabled` alias; if neither is set, monitor allowlisting is
+disabled. Enabled monitor feeds must use absolute HTTPS URLs without
+credentials or fragments. TLS 1.3 is required, redirects are rejected and each
+download is bounded to 10 seconds, 1 MiB, 1,024 bytes per line, 20,000 lines
+and 10,000 entries. A required-feed, syntax or bound failure preserves the
+previous lists. Valid canonical IPv4 and IPv6 results are published as one
+lock-coordinated atomic pair with an SHA-256 pair manifest and rollback on
+publication failure.
+
+WAAP log settings use canonical single-space-separated absolute patterns.
+Configured globs are reduced to verified exact real regular-file matches. The
+core opens them descriptor-relative without following links and revalidates the
+file identity and type after every rotation; it never creates a missing target.
+Rsyslog inputs are emitted only for paths that pass the same validation at
+configuration time, but rsyslog later reopens those names itself, so operators
+must keep every parent directory protected against untrusted replacement.
+Rsyslog strings and WireGuard values are validated and encoded for their
+destination grammars before configuration publication.
+
+### Persistent list grammar
+
+Blocklist, whitelist and SSH-exception values use exact canonical IPv4 or IPv6
+addresses and masked CIDRs. Hostnames, address zones, IPv4-mapped IPv6 values,
+invalid ports, control characters and ambiguous substring matches are rejected.
+The address family must match the destination list.
+
+Use the explicit flag to limit a whitelist entry to one TCP service:
+
+```console
+sudo syswarden whitelist 192.0.2.10 --port 443
+```
+
+`--port` scopes a whitelist entry to one TCP service; omitting it creates an
+address-wide whitelist entry. SSH exceptions are rendered only for the
+effective SSH port. A port-qualified SSH entry must equal that effective port,
+and a changed-port mismatch fails closed before candidate policy application.
+Reconcile the SSH exception registry from verified console access before
+applying an SSH port change.
 
 Minimal authenticated HA configuration:
 

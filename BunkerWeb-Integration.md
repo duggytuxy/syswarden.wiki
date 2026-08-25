@@ -136,9 +136,9 @@ Unknown fields, duplicate keys and mixed forms fail closed.
 Historical static entries and provenance ledger entries are distinct stores:
 
 - `POST {"ips": [...]}` creates historical static state;
-- `DELETE {"ips": [...]}` explicitly removes historical static state;
+- `DELETE {"ips": [...]}` explicitly removes historical static entries;
 - `POST {"bans": [...]}` creates provenance-aware state;
-- `DELETE {"bans": [...]}` removes provenance ledger records only;
+- `DELETE {"bans": [...]}` removes provenance ledger entries only;
 - deleting a provenance record never implicitly deletes a historical static
   entry;
 - deleting one peer never cascades into another peer.
@@ -185,18 +185,20 @@ For every manifest member, send a unique 32-byte base64url challenge in
 `GET /ha/status`. Accept proof only when all conditions hold in the same
 response:
 
-- `native_sync_fence.state` equals `active_drained`;
+- `native_sync_fence.state` is `active_drained`;
 - the returned challenge equals the request challenge;
 - the live TLS leaf fingerprint equals the manifest member pin;
 - `epoch` equals the manifest epoch;
 - `membership_sha256` equals the manifest membership digest;
 - `legacy_writer_inventory_sha256` equals the manifest writer digest;
-- `X-SysWarden-HA-Fence-Condition` equals the JSON `condition` value;
+- the `X-SysWarden-HA-Fence-Condition` response header equals the JSON
+  `condition` value;
 - server instance, generation and condition remain stable for the observation.
 
-The epoch and both digests are opaque, case-sensitive strings. Compare them for
-exact equality with the operator-provided manifest. Do not recalculate a digest
-or reimplement SysWarden canonicalization.
+The integrator treats the epoch and both digest values as opaque,
+case-sensitive strings. It compares them for exact equality with the
+operator-provided manifest and does not recalculate either digest or
+reimplement SysWarden canonicalization.
 
 An unreachable member, partial view, invalid challenge echo, changed
 certificate, changed server instance, changed generation, changed membership,
@@ -213,6 +215,10 @@ X-SysWarden-HA-Fence-Condition: <condition>
 
 While the fence is active and drained:
 
+The outcomes are fail-closed: a missing condition receives HTTP 428, a
+malformed condition receives HTTP 400 and a stale condition receives HTTP 412.
+Each rejection performs no mutation.
+
 | Request condition | Result | Mutation |
 |---|---|---|
 | Missing | HTTP 428 | None |
@@ -223,9 +229,10 @@ While the fence is active and drained:
 HTTP 412 means the fence moved. Stop the cleanup, obtain a new all-member proof
 and require an operator decision. Do not retry blindly.
 
-A one-hour continuous absence window across all declared peers is supporting
-evidence only. It is never proof of drain and never permits claim release from
-an incomplete view. A reappearance resets the timer and must be logged.
+A one-hour continuous absence window is additional evidence only. It is never
+proof of drain and never permits claim release from an incomplete view. The
+window must cover every declared peer, and a reappearance resets the timer and
+must be logged.
 
 ## Fence release
 
