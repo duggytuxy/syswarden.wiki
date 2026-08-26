@@ -30,7 +30,10 @@ no TCP 62027 listener or firewall permission.
 
 ## Prerequisites
 
-- The exact v4.03.2 candidate on every participating SysWarden node.
+- A published SysWarden release explicitly compatible with the frozen v4.03.2
+  integration contract on every participating node. Before the next compatible
+  Patch is public, only its exact merged candidate may be used in release
+  qualification; it is not a production integration release.
 - A compatible BunkerWeb plugin candidate.
 - Console or out-of-band recovery access.
 - TCP 62026 reachability on a dedicated management network.
@@ -105,19 +108,24 @@ malformed or unavailable, stop the enriched handoff for that peer. Never relax
 TLS or bearer authentication and never mix historical and enriched bodies in
 one request.
 
-Historical static submission uses:
+The peer advertises `sync_ttl` and `sync_provenance` only while
+`integrations.bunkerweb.enabled = true` is configured and the validated
+configuration is active. Do not infer those capabilities from the candidate
+version or from a previous status response.
+
+Historical static submission uses the following template:
 
 ```json
-{"ips":["198.51.100.25","203.0.113.0/28"]}
+{"ips":["REPLACE_WITH_CONTROLLED_PUBLIC_HOST"]}
 ```
 
-An enriched temporary submission can use:
+An enriched temporary submission can use this template:
 
 ```json
 {
   "bans": [
     {
-      "ip": "198.51.100.25",
+      "ip": "REPLACE_WITH_CONTROLLED_PUBLIC_HOST",
       "ttl": 3600,
       "reason": "Layer 7 detection",
       "source": "bunkerweb"
@@ -126,9 +134,16 @@ An enriched temporary submission can use:
 }
 ```
 
+Replace each placeholder before creating the protected request body. Do not
+submit the literal placeholder and do not substitute an administrative, local,
+special-use, whitelisted or HA-peer address. Both historical and enriched POST
+bodies accept canonical public host addresses only. CIDRs are rejected on POST.
+Only an explicit historical `DELETE {"ips": [...]}` recovery request may name a
+canonical CIDR that is already present in the historical ownership store.
+
 The enriched contract accepts no more than 500 records per request. TTL is an
-integer from 1 to 2,592,000 seconds. IP and CIDR values must be canonical,
-`source` is bounded approved ASCII and `reason` is bounded printable UTF-8.
+integer from 1 to 2,592,000 seconds. Host addresses must be canonical, `source`
+is bounded approved ASCII and `reason` is bounded printable UTF-8.
 Unknown fields, duplicate keys and mixed forms fail closed.
 
 ## Separate ownership stores
@@ -286,9 +301,9 @@ An isolated end-to-end campaign must verify:
 9. a resurrection is detected and deleted again under operator control;
 10. fence release requires closure for every declared writer.
 
-Before the v4.03.2 freeze, the BunkerWeb partner must provide written
-confirmation against the exact frozen contract. Publication remains blocked if
-there is unexplained partner-attributable static residue, lost ownership,
+The historical v4.03.2 freeze required written partner confirmation against
+the exact frozen contract. Any compatible plugin publication remains blocked
+if there is unexplained partner-attributable static residue, lost ownership,
 partial membership or missing writer closure.
 
 Return to the [deployment tutorial](Deployment-Tutorial) for package and

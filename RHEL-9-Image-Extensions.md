@@ -1,22 +1,22 @@
 # RHEL 9+ Image Extensions
 
 > Status: Current
-> Documentation baseline: v4.03.2
+> Documentation baseline: v4.03.3
 
 This page distinguishes the RHEL-family 9+ image extension that exists in the
-v4.03.2 source from a separate runtime-only packaging extension that is still
+v4.03.3 source from a separate runtime-only packaging extension that is still
 planned. Do not infer availability from a design boundary.
 
 ## Availability
 
-| Extension | v4.03.2 status | Source | Qualified boundary |
+| Extension | v4.03.3 status | Source | Qualified boundary |
 |---|---|---|---|
 | Offline RPM image staging | Available | `extensions/rhel-image` | Fresh, extracted and unmounted RHEL-family 9+ image root |
 | Runtime-only Go with package-owned host integration | Not implemented | No source path yet | No installation or release claim |
 
 The offline RPM staging extension is the only currently available RHEL 9+
 image extension. The runtime-only, package-owned system-integration extension
-is not available in v4.03.2. The second row records an accepted future design
+is not available in v4.03.3. The second row records an accepted future design
 boundary, not an operator procedure.
 
 ## Available offline RPM image staging
@@ -58,7 +58,7 @@ qualification remain image-builder responsibilities.
 ## Planned runtime-only package integration
 
 The planned extension has no shipped source, package selector or supported
-operator command in v4.03.2. Its accepted design constraints are:
+operator command in v4.03.3. Its accepted design constraints are:
 
 The future extension must keep the Go binaries runtime-only while the RPM owns
 firewall and systemd configuration.

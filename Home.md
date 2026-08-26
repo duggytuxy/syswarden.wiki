@@ -1,7 +1,7 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.03.2
+> Documentation baseline: v4.03.3
 
 SysWarden is a Linux host firewall orchestrator and out-of-band security-log
 analysis toolkit. It combines authoritative nftables policy with bounded
@@ -9,14 +9,14 @@ firewalld or UFW compatibility, local threat-intelligence lists, WAAP log
 analysis, host telemetry, authenticated HA exchange and a native local terminal
 dashboard.
 
-v4.03.2 remains a candidate until every protected gate passes on the exact
-merged commit. This wiki does not authorize a tag or public Release.
+v4.03.3 is the current Patch candidate. It remains unpublished until every
+protected gate passes on the exact merged commit. This wiki does not authorize
+a tag or public Release.
 
-LOT 2 combines the completed LOT 2A Linux-only surface reduction, LOT 2B
-three-package reproducibility and LOT 2S bounded security remediation. Its
-technical closure becomes effective only for the exact merged commit that
-passes the protected main and qualification gates. Closing LOT 2 remains
-separate from publication and does not authorize a tag or public Release.
+The historical public v4.03.2 release closed LOT 2, including the LOT 2A
+Linux-only surface reduction, LOT 2B three-package reproducibility and LOT 2S
+bounded security remediation. v4.03.3 carries that qualified boundary forward
+and addresses only defects observed after publication.
 
 ## Documentation map
 
@@ -26,6 +26,10 @@ separate from publication and does not authorize a tag or public Release.
 - [Historical v4.02.8 to v4.03.2 migration](Migration-v4.02.8-to-v4.03.2)
   provides the Debian 13 first-hop runbook, rollback and interrupted-package
   recovery boundary.
+- Version-specific runbook: [v4.03.2 to v4.03.3 migration](Migration-v4.03.2-to-v4.03.3)
+  covers the four dynamic nftables
+  sets, legacy interval handling, pending Ubuntu 26.04 installation gate and
+  the restricted rollback boundary.
 - [RHEL 9+ image extensions](RHEL-9-Image-Extensions) distinguishes the
   available offline staging extension from the planned runtime-only package
   integration profile.
@@ -40,7 +44,7 @@ separate from publication and does not authorize a tag or public Release.
 
 ## Supported release boundary
 
-The v4.03.2 contract targets three candidate Linux packages:
+The v4.03.3 contract targets three candidate Linux packages:
 
 | Package family | Architectures | Package count |
 |---|---|---:|
@@ -59,6 +63,12 @@ Linux matrix.
 - The candidate validates and commits one authoritative nftables ruleset. If
   exactly one supported firewalld or UFW frontend is already active, it may
   reconcile only bounded SysWarden-owned trusted-source and HA-port rules.
+- Native nftables host and CIDR mutations use complete interval-set start and
+  exclusive end markers. Unterminated starts are repaired before replacement;
+  ambiguous states and intervals containing internal boundaries fail closed.
+  An exclusive end marker left alone after timed-start expiry is treated as
+  functionally absent, and a later re-ban must install and verify a complete
+  pair. Release evidence still requires the isolated real-kernel nftables gate.
 - `core.firewall_backend = "keep"` is the default and changes no firewall
   service state. It refuses policy mutation while an iptables-services or
   netfilter-persistent service is active or enabled. `nftables` validates an
@@ -69,7 +79,7 @@ Linux matrix.
   manager. Package hooks running with no service-manager runtime defer `install`
   and `reload` instead of invoking host firewall or kernel tools.
 - `iptables` remains parseable for configuration compatibility but is not an
-  operational policy mode in v4.03.2. Operational firewall policy mutation
+  operational policy mode in v4.03.3. Operational firewall policy mutation
   paths reject this choice before changing persistent policy inputs or kernel
   firewall state. Automatic service migration is outside the qualified
   candidate contract.
@@ -84,9 +94,13 @@ Linux matrix.
   Offline staging is not runtime-readiness evidence.
 - A separate runtime-only Go and package-owned host-integration extension is a
   planned design boundary only. It has no shipped source or operator procedure
-  in v4.03.2.
+  in v4.03.3.
 - WAAP analyzes configured logs after the application writes them. SysWarden is
   not an inline HTTP proxy and does not sanitize request traffic.
+- The supported multi-origin OSINT path discards syntactically valid private,
+  6to4 and other non-public or special-use entries before consensus and logs
+  only a bounded origin-and-count warning. Malformed entries, insufficient
+  post-filter sources and custom feed validation failures remain fatal.
 - `syswarden tui` runs inside the invoking local console or SSH terminal. It
   opens no listening socket.
 - The current product contains no browser terminal, HTTPS or WebSocket terminal
@@ -118,8 +132,8 @@ exact observed `X-SysWarden-HA-Fence-Condition`; HTTP 428, 400 and 412 reject
 without mutation. A one-hour all-peer absence window is evidence only, never
 proof of drain.
 
-The v4.03.2 freeze also requires written partner confirmation against this
-frozen contract and no unexplained partner-attributable static residue.
+The historical v4.03.2 freeze required written partner confirmation against
+this frozen contract and no unexplained partner-attributable static residue.
 
 ## Release status
 

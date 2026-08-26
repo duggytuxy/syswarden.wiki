@@ -1,9 +1,9 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.03.2
+> Documentation baseline: v4.03.3
 
-This tutorial describes the Linux-only v4.03.2 candidate contract. It does not
+This tutorial describes the Linux-only v4.03.3 candidate contract. It does not
 assert that a tag or public Release exists. Use a version only after its exact
 Release inventory is public and the protected qualification is green.
 
@@ -14,9 +14,9 @@ firewall, SSH, HA or migration state.
 
 | Distribution family | Architecture | Expected package |
 |---|---|---|
-| Debian or Ubuntu | amd64 | `syswarden_4.03.2_amd64.deb` |
-| Fedora or RHEL family | x86_64 | `syswarden-4.03.2-1.x86_64.rpm` |
-| Alpine | x86_64 | `syswarden_4.03.2_x86_64.apk` |
+| Debian or Ubuntu | amd64 | `syswarden_4.03.3_amd64.deb` |
+| Fedora or RHEL family | x86_64 | `syswarden-4.03.3-1.x86_64.rpm` |
+| Alpine | x86_64 | `syswarden_4.03.3_x86_64.apk` |
 
 The package workflow is configured to generate one DEB, one RPM and one APK
 package plus `SHA256SUMS.txt`. No current package, updater or qualification
@@ -32,8 +32,10 @@ Before installation or upgrade:
 2. save `/etc/syswarden`, required list files and HA trust material;
 3. save the active firewall service state, nftables ruleset and installed package version;
 4. verify that TCP 62027 is blocked at the host boundary;
-5. verify that the rollback package and recovery channel work on a representative
-   host;
+5. verify that the applicable recovery artifact and recovery channel work on a
+   representative host. For the version-specific migration to v4.03.3, that
+   artifact is a complete pre-upgrade VM or volume snapshot; no in-place package
+   downgrade is supported;
 6. record any unrelated process that already owns a path, service name or port
    that migration cleanup may inspect.
 
@@ -42,11 +44,11 @@ recovery path.
 
 ## 3. Exact public release inventory
 
-A qualified v4.03.2 Release contains exactly these ten assets:
+A qualified v4.03.3 Release contains exactly these ten assets:
 
-1. `syswarden_4.03.2_amd64.deb`
-2. `syswarden-4.03.2-1.x86_64.rpm`
-3. `syswarden_4.03.2_x86_64.apk`
+1. `syswarden_4.03.3_amd64.deb`
+2. `syswarden-4.03.3-1.x86_64.rpm`
+3. `syswarden_4.03.3_x86_64.apk`
 4. `SHA256SUMS.txt`
 5. `RELEASE_SHA256SUMS.txt`
 6. `syswarden-release.tar.gz`
@@ -69,25 +71,94 @@ sha256sum --check --ignore-missing SHA256SUMS.txt
 ```
 
 Stop unless the selected filename appears exactly once in the manifest and is
-reported as valid. Then run only the command matching the host:
+reported as valid. On Debian, Ubuntu, Fedora or a RHEL-family host, run only the
+matching command:
 
 ```console
-sudo apt-get install -y ./syswarden_4.03.2_amd64.deb
-sudo dnf install -y ./syswarden-4.03.2-1.x86_64.rpm
-sudo apk add --allow-untrusted ./syswarden_4.03.2_x86_64.apk
+sudo apt-get update
+sudo apt-get install -y ./syswarden_4.03.3_amd64.deb
+sudo dnf install -y ./syswarden-4.03.3-1.x86_64.rpm
 ```
 
-For APK, `--allow-untrusted` is acceptable only after the exact SHA-256 check
-has succeeded. Package installation mutates host dependencies, services,
-firewall policy, hardening and scheduled jobs. Review package scripts and use a
-disposable lifecycle host before production rollout.
+The APT index refresh uses only the distribution repositories already
+configured on the host. Stop if those sources are unsigned, unexpected or do
+not expose every declared package dependency. Do not enable an unreviewed
+third-party repository to make the transaction proceed.
+
+On an online Alpine host, prepare Cronie first when automatic activation is
+required:
+
+```sh
+set -eu
+sudo apk add --no-cache cronie cronie-openrc
+for service in crond cronie; do
+  if sudo rc-service "${service}" status >/dev/null 2>&1; then
+    sudo rc-service "${service}" stop
+  fi
+  for link in /etc/runlevels/*/"${service}"; do
+    [ -L "${link}" ] || continue
+    sudo rc-update del "${service}" "$(basename "$(dirname "${link}")")"
+  done
+done
+sudo rc-update add cronie default
+sudo rc-service cronie start
+sudo apk add --allow-untrusted ./syswarden_4.03.3_x86_64.apk
+```
+
+The automatic path requires committed `cronie` and `cronie-openrc`, an active
+Cronie service assigned only to the default runlevel, and an inactive BusyBox
+`crond` with no runlevel. apk-tools 3 can commit package payload after a failed
+pre-install script, so v4.03.3 does not return a failing fresh hook for an
+unprepared scheduler. A fresh APK transaction without prepared Cronie remains
+payload-only and inactive: no SysWarden configuration, data, logs, runtime,
+cron, service, process or firewall policy is created, and the package is not
+marked broken. The immutable payload already contains the two package-owned
+launchers, but neither performs activation.
+
+For the deferred payload-only path, the package prints a bounded two-phase
+activation block. It validates the complete OpenRC inventory before its first
+mutation, executes fail-fast and reattests the exact provider and runlevel state
+before activation. Run that emitted block exactly, only after the initial APK
+transaction has completed and both Cronie packages are present. Do not replace
+it with shortened scheduler commands. If the exact emitted block and its
+package-manager log are unavailable, do not activate the payload manually;
+repeat the transaction on a disposable recovered host and preserve the output.
+
+`--allow-untrusted` is acceptable only after the exact SHA-256 check has
+succeeded. A prepared automatic installation or the exact deferred activation
+path mutates dependencies, services, firewall policy, hardening and scheduled
+jobs. Review package scripts and use a disposable lifecycle host before
+production rollout.
+
+During installation, the supported multi-origin OSINT path may encounter a
+syntactically valid private, 6to4 or other non-public or special-use host entry.
+The candidate discards that entry before consensus and emits a bounded warning
+containing only the normalized origin and discarded-entry count. It does not
+publish the entry. Malformed syntax, an insufficient source after filtering and
+custom feed validation failures still stop installation. On DEB hosts, verify
+that package configuration completed and that `dpkg --audit` reports no
+half-configured package before continuing.
+
+New Data-Shield content still requires matching canonical bytes from at least
+two independent HTTPS origins. During package installation only, a validly
+configured external fetch failure, rejected remote candidates or content
+disagreement preserves an exact validated last-known-good file; if none exists,
+the optional Data-Shield contribution is omitted and the independent OSINT path
+continues. One mirror is never published alone. Invalid mirror configuration,
+caller cancellation, unsafe local state and publication errors remain fatal.
+The explicit or scheduled `update-feeds` path reports quorum loss as a failure
+after reapplying validated policy, so monitoring remains truthful.
 
 The historical public v4.02.8 binary predates the signed updater protocol. Its
-first hop to v4.03.2 must use a separately downloaded and checksum-verified
-Linux package.
+historical first hop to v4.03.2 must use a separately downloaded and
+checksum-verified Linux package.
 Use the dedicated
 [historical v4.02.8 to v4.03.2 migration runbook](Migration-v4.02.8-to-v4.03.2)
 for the Debian 13 backup, provenance, acceptance and rollback sequence.
+Use the separate
+[version-specific v4.03.2 to v4.03.3 migration runbook](Migration-v4.03.2-to-v4.03.3) for the
+four dynamic nftables set diagnosis, legacy interval removal, pending Ubuntu
+26.04 OSINT installation gate and restricted rollback boundary.
 After a qualified signed-protocol release is installed, `syswarden update`
 verifies the canonical manifest, detached Ed25519 signature, platform identity,
 package size and SHA-256 immediately before installation.
@@ -96,7 +167,7 @@ package size and SHA-256 immediately before installation.
 
 The [RHEL 9+ image extensions](RHEL-9-Image-Extensions) page records the exact
 availability boundary. Only the offline RPM staging extension described below
-exists in v4.03.2.
+exists in v4.03.3.
 
 The repository includes a separate, opt-in image-builder extension for an
 extracted, fresh and unmounted RHEL-family 9 or newer root. It is not called by
@@ -109,7 +180,7 @@ required scheduler. The image root must be disposable and unmounted:
 ```bash
 set -euo pipefail
 IMAGE_ROOT=/srv/image-root
-CANDIDATE_RPM=/srv/image-input/syswarden-4.03.2-1.x86_64.rpm
+CANDIDATE_RPM=/srv/image-input/syswarden-4.03.3-1.x86_64.rpm
 # Copy this value from the independently authenticated package inventory.
 EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
 
@@ -122,11 +193,15 @@ sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
 sudo dnf -y --installroot="${IMAGE_ROOT}" --releasever=9 \
   --setopt=install_weak_deps=False install \
   nftables ipset curl wget rsyslog cronie bash-completion \
-  wireguard-tools qrencode jq checkpolicy policycoreutils-python-utils \
+  wireguard-tools jq checkpolicy policycoreutils-python-utils \
   dnf-automatic procps-ng e2fsprogs firewalld
 sudo systemctl --root="${IMAGE_ROOT}" enable crond.service firewalld.service
 sudo systemctl --root="${IMAGE_ROOT}" disable nftables.service
 ```
+
+`qrencode` is optional on RHEL-family images. Install it only from an
+operator-approved repository when terminal WireGuard QR rendering is required;
+the protected client configuration file remains available without it.
 
 The read-only `--preflight-root` call must precede `dnf` and
 `systemctl --root`. It rejects `/`, a non-canonical or symlinked root, unsafe
@@ -143,7 +218,7 @@ Verify the exact candidate RPM and invoke the extension from the source tree:
 ```bash
 set -euo pipefail
 IMAGE_ROOT=/srv/image-root
-CANDIDATE_RPM=/srv/image-input/syswarden-4.03.2-1.x86_64.rpm
+CANDIDATE_RPM=/srv/image-input/syswarden-4.03.3-1.x86_64.rpm
 # Copy this value from the independently authenticated package inventory.
 EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
 
@@ -503,7 +578,7 @@ including SSH/HA port separation while WireGuard is enabled.
   and refuses any active or enabled firewalld, UFW, iptables-services or
   netfilter-persistent frontend;
 - `iptables` remains parseable for configuration compatibility, but operational
-  firewall policy mutation paths reject it in v4.03.2 before changing
+  firewall policy mutation paths reject it in v4.03.3 before changing
   persistent policy inputs or kernel firewall state.
 
 Operational policy mutation requires an active, unambiguous supported service
@@ -514,9 +589,19 @@ The packaged candidate always validates and commits the authoritative
 SysWarden nftables policy. If exactly one supported firewalld or UFW frontend is
 already active, SysWarden may reconcile only bounded owned compatibility rules.
 Installed but inactive frontends are not activated. Automatic service migration
-is outside the qualified v4.03.2 contract. Prepare and verify any required
+is outside the qualified v4.03.3 contract. Prepare and verify any required
 service change through an independent recovery procedure before selecting
 `nftables`, then run `syswarden reload` from a verified recovery session.
+
+Native host and CIDR mutations in nftables interval sets use a start element and
+the exact exclusive end marker required by the kernel. The manager repairs a
+detected unterminated start before replacement and rejects ambiguous state or an
+interval containing internal boundaries. An exclusive end marker left alone
+after timed-start expiry is treated as functionally absent; a later re-ban must
+install and verify one complete pair. Unit tests are supporting evidence only.
+The protected release still requires add, timed renewal, permanent replacement,
+replay and removal for both address families in the isolated real-kernel
+nftables laboratory.
 
 WireGuard requires the explicit `nftables` backend. The bounded firewalld and
 UFW compatibility path does not open the WireGuard UDP port or forwarding
@@ -692,8 +777,8 @@ sudo syswarden ha-fence release \
   --writer-closure /root/syswarden-ha-writer-closure.json
 ```
 
-Before the v4.03.2 freeze, the BunkerWeb partner must provide written
-confirmation against the exact frozen contract. No unexplained
+Before the historical v4.03.2 freeze, the BunkerWeb partner had to provide
+written confirmation against the exact frozen contract. No unexplained
 partner-attributable static residue may remain.
 
 See [BunkerWeb integration](BunkerWeb-Integration) for the full integrator
@@ -738,5 +823,14 @@ Use `syswarden <command> --help` before any host-mutating action.
 `syswarden uninstall` deletes SysWarden configuration, data, logs, services and
 firewall state. It is not a general host rollback. Back up required material,
 retain console access and verify unrelated host state before removal.
+
+Removal intentionally does not reverse successfully applied OS or CIS
+hardening. Exact hardening policy files may therefore remain after the product
+runtime is gone. On a Fedora or RHEL-family host where SysWarden installed and
+configured `dnf-automatic`, dependency cleanup may also preserve the hardened
+configuration as `/etc/dnf/automatic.conf.rpmsave`. Treat these files as host
+security policy, not active SysWarden runtime. Review their contents and package
+provenance from console access before deciding whether to keep or retire them;
+do not delete them merely to make a residue scan empty.
 
 Continue with the [bounded use cases](Use-cases) before production rollout.

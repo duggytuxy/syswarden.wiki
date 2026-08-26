@@ -2,6 +2,7 @@
 
 > Status: Version-specific
 > Documentation baseline: v4.03.2
+> Published at: 2026-08-25T14:15:49Z
 
 This runbook covers the one-time migration of an existing Debian 13 host from
 the historical public SysWarden v4.02.8 package to v4.03.2.
@@ -59,7 +60,7 @@ Stop before installing the candidate if any condition below is true:
    encrypted off-host copy because it is created after the snapshot.
 3. `/etc/os-release` does not identify Debian version 13.
 4. `dpkg-query` does not report `syswarden` as `install ok installed`, version
-   `4.02.8`, on the host architecture.
+   `4.02.8`, or `dpkg --print-architecture` is not exactly `amd64`.
 5. `dpkg --audit` reports an unfinished transaction before the change.
 6. An `apt`, `apt-get`, `dpkg` or unattended-upgrade process is already active.
    Never delete package-manager lock files.
@@ -124,8 +125,8 @@ fi
 sudo /opt/syswarden/bin/syswarden-cli
 ```
 
-The required package output is `install ok installed`, `4.02.8`, and the same
-architecture returned by `dpkg --print-architecture`.
+The required package output is `install ok installed`, `4.02.8`, and `amd64`.
+The output of `dpkg --print-architecture` must also be exactly `amd64`.
 
 Record service, listener, firewall and SSH state without changing it:
 
@@ -466,40 +467,43 @@ printf 'Resolved release commit: %s\n' "${RELEASE_SHA}"
 Record `RELEASE_SHA` in the approved change evidence. Do not accept a shortened
 or mixed-case commit ID.
 
-### 5.2 Require the post-fix release commit
+### 5.2 Require the exact signed public Release tag
 
-The release must be rebuilt after the read-only configuration correction. Bind
-the tag to the exact signed squash shape before accepting any package:
+The v4.03.2 Release is published. Bind the annotated signed tag object to the
+exact qualified commit before accepting any package:
 
 ```bash
 set -euo pipefail
 umask 077
 : "${REPOSITORY:?Run section 5.1 in this shell first}"
+: "${TAG:?Run section 5.1 in this shell first}"
+: "${DIRECT_SHA:?Run section 5.1 in this shell first}"
+: "${PEELED_SHA:?Run section 5.1 in this shell first}"
 : "${RELEASE_SHA:?Run section 5.1 in this shell first}"
-PR109_SHA=3d95b9e53fabf01f73ed36b7fb7dcdaaec0dc4a0
-EXPECTED_RELEASE_SUBJECT='Security : preserve read-only config preflight and centralize v4.03.2 docs (#110)'
-RELEASE_COMMIT_DIR="$(mktemp -d /tmp/syswarden-v4032-commit.XXXXXXXX)"
-chmod 0700 "${RELEASE_COMMIT_DIR}"
-RELEASE_COMMIT_JSON="${RELEASE_COMMIT_DIR}/release-commit.json"
-gh api "repos/${REPOSITORY}/commits/${RELEASE_SHA}" > "${RELEASE_COMMIT_JSON}"
+EXPECTED_TAG_OBJECT_SHA=f29eea8b05d5a82b851d4ea864f997ae906ba628
+EXPECTED_RELEASE_SHA=2eae757bbdee510fdd1058ba7770f2c5564ecb23
+test "${DIRECT_SHA}" = "${EXPECTED_TAG_OBJECT_SHA}"
+test "${PEELED_SHA}" = "${EXPECTED_RELEASE_SHA}"
+test "${RELEASE_SHA}" = "${EXPECTED_RELEASE_SHA}"
+
+SIGNED_TAG_DIR="$(mktemp -d /tmp/syswarden-v4032-tag.XXXXXXXX)"
+chmod 0700 "${SIGNED_TAG_DIR}"
+TAG_OBJECT_JSON="${SIGNED_TAG_DIR}/tag-object.json"
+gh api "repos/${REPOSITORY}/git/tags/${DIRECT_SHA}" > "${TAG_OBJECT_JSON}"
 jq -e \
-  --arg sha "${RELEASE_SHA}" \
-  --arg parent "${PR109_SHA}" \
-  --arg subject "${EXPECTED_RELEASE_SUBJECT}" '
-    (.sha == $sha) and
-    (.parents | length == 1) and
-    (.parents[0].sha == $parent) and
-    (.commit.message | split("\n")[0] == $subject) and
-    (.commit.verification.verified == true)
-  ' "${RELEASE_COMMIT_JSON}" >/dev/null
+  --arg tag "${TAG}" \
+  --arg tag_object "${EXPECTED_TAG_OBJECT_SHA}" \
+  --arg release "${EXPECTED_RELEASE_SHA}" '
+    (.sha == $tag_object) and
+    (.tag == $tag) and
+    (.object.type == "commit") and
+    (.object.sha == $release) and
+    (.verification.verified == true)
+  ' "${TAG_OBJECT_JSON}" >/dev/null
 ```
 
-This rejects the immutable PR109 package output. Workflow run `32813543731`,
-artifact `9550662938`, its digest
-`sha256:65bc23f05f51d9dee2b610389a23fc21ca9276406004b42129427187e0247bb1`,
-all package bytes from that artifact and all qualification evidence derived
-from it are explicitly disqualified. They predate the read-only correction and
-must not be reused for publication or migration.
+These object identifiers are immutable qualification inputs. A different tag
+object or commit requires a separately versioned and qualified release.
 
 ### 5.3 Require the exact public Release and asset inventory
 
@@ -557,15 +561,13 @@ duplicates:
 
 ### 5.4 Download and verify the selected DEB
 
-Select the package from the target architecture. Never infer architecture from
-the workstation:
+This runbook supports only the Debian `amd64` package. Bind the package
+selection explicitly:
 
 ```bash
-# Replace this only with the previously recorded target value: amd64.
-TARGET_ARCH=REPLACE_WITH_RECORDED_TARGET_ARCH
+TARGET_ARCH=amd64
 test "${TARGET_ARCH}" = amd64
 DEB_NAME="syswarden_4.03.2_${TARGET_ARCH}.deb"
-PR109_DEB_SHA256=1d9dea8eecfce21d708ea27861c487b4aa53401bc96913aa06530f11561c4227
 
 gh release download v4.03.2 --repo duggytuxy/syswarden \
   --dir "${RELEASE_DIR}" \
@@ -577,13 +579,12 @@ gh release download v4.03.2 --repo duggytuxy/syswarden \
 cd "${RELEASE_DIR}"
 ```
 
-Set the independently approved package digest. Do not calculate this expected
-value from the downloaded candidate:
+The independently approved digest for the published amd64 DEB is pinned below.
+Do not replace it with a value calculated from a fresh download:
 
 ```bash
-EXPECTED_DEB_SHA256=REPLACE_WITH_APPROVED_64_LOWERCASE_HEX_DIGEST
+EXPECTED_DEB_SHA256=e499370fbed0e40968a6377f4e3cd9a8718993352deccc181a4fb43333289019
 test "$(printf '%s' "${EXPECTED_DEB_SHA256}" | grep -Ec '^[0-9a-f]{64}$')" -eq 1
-test "${EXPECTED_DEB_SHA256}" != "${PR109_DEB_SHA256}"
 
 MANIFEST_SHA256="$(awk -v name="${DEB_NAME}" \
   '$2 == name {count++; digest=$1} END {if (count != 1) exit 2; print digest}' \
@@ -592,7 +593,6 @@ test "$(printf '%s' "${MANIFEST_SHA256}" | grep -Ec '^[0-9a-f]{64}$')" -eq 1
 test "${MANIFEST_SHA256}" = "${EXPECTED_DEB_SHA256}"
 printf '%s  %s\n' "${EXPECTED_DEB_SHA256}" "${DEB_NAME}" | \
   sha256sum --check --strict -
-test "$(sha256sum "${DEB_NAME}" | awk '{print $1}')" != "${PR109_DEB_SHA256}"
 
 RELEASE_MANIFEST_SHA256="$(awk -v name="${DEB_NAME}" \
   '$2 == name {count++; digest=$1} END {if (count != 1) exit 2; print digest}' \
@@ -636,15 +636,16 @@ root-only staging and evidence directories is unambiguous.
 ```bash
 set -euo pipefail
 cd /root/syswarden-v4032-stage
-DEB_NAME="syswarden_4.03.2_$(dpkg --print-architecture).deb"
-EXPECTED_DEB_SHA256=REPLACE_WITH_APPROVED_64_LOWERCASE_HEX_DIGEST
+TARGET_ARCH="$(dpkg --print-architecture)"
+test "${TARGET_ARCH}" = amd64
+DEB_NAME="syswarden_4.03.2_${TARGET_ARCH}.deb"
+EXPECTED_DEB_SHA256=e499370fbed0e40968a6377f4e3cd9a8718993352deccc181a4fb43333289019
 test "$(printf '%s' "${EXPECTED_DEB_SHA256}" | grep -Ec '^[0-9a-f]{64}$')" -eq 1
 printf '%s  %s\n' "${EXPECTED_DEB_SHA256}" "${DEB_NAME}" | \
   sha256sum --check --strict -
-test "$(dpkg --print-architecture)" = amd64
 test "$(dpkg-deb --field "${DEB_NAME}" Package)" = syswarden
 test "$(dpkg-deb --field "${DEB_NAME}" Version)" = 4.03.2
-test "$(dpkg-deb --field "${DEB_NAME}" Architecture)" = "$(dpkg --print-architecture)"
+test "$(dpkg-deb --field "${DEB_NAME}" Architecture)" = "${TARGET_ARCH}"
 ```
 
 The `Depends` field must be exactly:
@@ -670,8 +671,8 @@ diff --unified \
 dpkg-deb --info "${DEB_NAME}"
 ```
 
-Require the exact payload inventory attested for both v4.03.2 Debian
-architectures:
+Require the exact payload inventory attested for the v4.03.2 Debian amd64
+package:
 
 ```bash
 diff --unified \

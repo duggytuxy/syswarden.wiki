@@ -1,12 +1,15 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.03.2
+> Documentation baseline: v4.03.3
 
 These scenarios are laboratory procedures, not protection or certification
 claims. Start with the recovery prerequisites in the
 [deployment tutorial](Deployment-Tutorial). Use Linux hosts matching one of the
 three candidate packages and retain verified console access.
+For a version-specific v4.03.2 upgrade, follow the
+[version-specific v4.03.3 migration runbook](Migration-v4.03.2-to-v4.03.3)
+before running any mutating case below.
 
 ## 1. Observe one web log in WAAP audit mode
 
@@ -88,9 +91,10 @@ boundary block and never restore retired authentication material.
 that is not used for administration.
 
 ```console
-sudo syswarden block 192.0.2.25
-sudo syswarden check 192.0.2.25
-sudo syswarden unblock 192.0.2.25
+TEST_ADDRESS=REPLACE_WITH_CONTROLLED_PUBLIC_LAB_IP
+sudo syswarden block "${TEST_ADDRESS}"
+sudo syswarden check "${TEST_ADDRESS}"
+sudo syswarden unblock "${TEST_ADDRESS}"
 ```
 
 **Expected observation:** the persistent list and authoritative nftables set
@@ -240,7 +244,7 @@ first-boot procedure.
 ```console
 sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
   --root /srv/image-root \
-  --rpm /srv/image-input/syswarden-4.03.2-1.x86_64.rpm \
+  --rpm /srv/image-input/syswarden-4.03.3-1.x86_64.rpm \
   --sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
@@ -261,7 +265,99 @@ reconciled without a service transition, while nftables remains authoritative.
 journal reports a different artifact, altered payload, unknown state or an
 incomplete RPM transaction. Do not guess at an erase or upgrade rollback.
 
-## 10. Deferred scenarios
+## 10. Qualify real WAAP and HA ban propagation
+
+**Boundary:** Two disposable Linux nftables VMs on the exact v4.03.3 candidate,
+one controlled application and one controlled external client. The client source
+must be a public address that is not administrative, local, whitelisted or an HA
+peer. Both nodes require independently verified console access and authenticated
+HA configuration.
+
+Use a real request that makes the controlled application write its normal native
+access or security log and matches one reviewed enabled WAAP rule. Do not append
+a synthetic line directly to the log. Configure `waap.enforcement_mode` as
+`enforcing`, set a bounded test threshold, validate the configuration and reload
+the first node.
+
+Capture the four `banned_ips` and `banned_ips6` sets before the request. Send the
+real request from the controlled client until the reviewed threshold is reached,
+then capture the sets and core journal again. Verify that the exact authoritative
+source is present as one complete interval in the inet and netdev set for its
+address family and that the other family is unchanged.
+
+This WAAP record is local dynamic state. Do not use `syswarden ha-sync` as proof
+that it propagates: the native command synchronizes only durable entries from
+the persistent blocklists and does not read the temporary WAAP ledger.
+
+Qualify that durable HA path separately. Add a different controlled public
+address to the persistent blocklist on the first node, then run authenticated
+native synchronization:
+
+```console
+: "${HA_TEST_ADDRESS:?set HA_TEST_ADDRESS to a controlled public lab address}"
+sudo syswarden block "${HA_TEST_ADDRESS}"
+sudo syswarden ha-sync
+```
+
+On the second node, inspect the authenticated HA state, persistent list and all
+four dynamic sets directly. The canonical durable address must appear through
+the historical `ips` ownership store and as one complete kernel interval.
+Exercise both directions with a different controlled address if bidirectional
+durable synchronization is in scope.
+
+Qualify provenance-aware temporary HA as a third, independent path. From an
+approved root-only client workspace, explicitly enable
+`integrations.bunkerweb.enabled = true` on the receiving node, validate and
+reload that configuration, then require `sync_ttl` and `sync_provenance` in one
+fresh authenticated `GET /ha/status`. Use the same TLS 1.3 trust configuration
+and a bearer credential read from protected files. Build a root-only request
+body from a separately controlled public lab address:
+
+```console
+: "${HA_TEMPORARY_TEST_ADDRESS:?set HA_TEMPORARY_TEST_ADDRESS to a controlled public lab address}"
+umask 077
+jq -n --arg ip "${HA_TEMPORARY_TEST_ADDRESS}" \
+  '{bans:[{ip:$ip,ttl:3600,reason:"Controlled qualification event",source:"qualification-waap"}]}' \
+  > /root/syswarden-ha-temporary-request.json
+```
+
+Validate that the address is canonical, is distinct from the WAAP and durable
+fixtures, and is not administrative, local, special-use, whitelisted or an HA
+peer. Submit that protected file as one enriched `POST /ha/sync` body to the
+second node.
+
+Do not place the bearer token in a command argument, environment capture or
+shell history. Verify on the second node that the exact IP, source, bounded TTL
+and peer scope appear in the provenance ledger and that the corresponding
+kernel interval is complete. Remove it with an authenticated
+`DELETE /ha/sync` using the same `ip` and `source`, then verify both provenance
+and effective firewall state again. This API check does not claim that a local
+WAAP event is automatically forwarded; any integration making that claim needs
+its own end-to-end test.
+
+**Expected observation:** one real application event chain produces one exact
+local WAAP target; native HA synchronization moves one separately owned durable
+entry; and the enriched API creates and owner-scoped deletes one separately
+owned temporary entry. Every effective ban has a complete nftables interval.
+No unrelated source is selected and no success is reported after a kernel
+verification failure.
+
+**Limits:** this is a privileged end-to-end laboratory gate, not a performance,
+coverage or inline-WAF claim. `syswarden check`, alert output and HA JSON are
+supporting evidence only. Preserve direct kernel, service, log and network
+evidence from both nodes.
+
+**Rollback:** stop the controlled client and disable the test WAAP rule. There
+is no supported operator command that owner-scoped deletes a local WAAP ban, so
+do not improvise a raw nftables deletion. Run
+`syswarden unblock "${HA_TEST_ADDRESS}"` on both nodes for the durable fixture
+and use the authenticated enriched delete for the provenance fixture. Verify
+those two supported cleanup paths, then restore both VM snapshots regardless of
+the observed state. Restoring both snapshots is mandatory cleanup for the local
+WAAP fixture and ensures every test address, ownership record and kernel
+interval returns to its pre-test state.
+
+## 11. Deferred scenarios
 
 The following are not deployable claims for this candidate:
 
