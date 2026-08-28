@@ -9,14 +9,15 @@ firewalld or UFW compatibility, local threat-intelligence lists, WAAP log
 analysis, host telemetry, authenticated HA exchange and a native local terminal
 dashboard.
 
-v4.03.3 is the current Patch candidate. It remains unpublished until every
-protected gate passes on the exact merged commit. This wiki does not authorize
-a tag or public Release.
+v4.03.3 is the current stable public release. The version-specific v4.04.0
+Minor source candidate is documented only where it is explicitly labelled.
+This wiki does not authorize a version-specific v4.04.0 tag or public Release.
 
 The historical public v4.03.2 release closed LOT 2, including the LOT 2A
 Linux-only surface reduction, LOT 2B three-package reproducibility and LOT 2S
-bounded security remediation. v4.03.3 carries that qualified boundary forward
-and addresses only defects observed after publication.
+bounded security remediation. v4.03.3 carried that qualified boundary forward
+and addressed defects observed after publication. The version-specific v4.04.0
+candidate extends the source through separately qualified Minor lots.
 
 ## Documentation map
 
@@ -101,6 +102,14 @@ Linux matrix.
   6to4 and other non-public or special-use entries before consensus and logs
   only a bounded origin-and-count warning. Malformed entries, insufficient
   post-filter sources and custom feed validation failures remain fatal.
+- In the version-specific v4.04.0 candidate, Geo deny and strict-allow
+  selections come from one deterministic IPverse `country-ip-blocks` CC0-1.0
+  RIR allocation snapshot embedded in the CLI. Only the official signed
+  SysWarden release chain authenticates the reviewed snapshot bytes. Runtime
+  operation performs no country-data download and requires no per-country
+  files. Allocation country is not physical or current operational
+  geolocation. See the [version-specific GeoIP boundary](Deployment-Tutorial#version-specific-geoip-and-blocklist-sources-in-v4040)
+  for exact provenance, valid empty families and strict-allow behavior.
 - `syswarden tui` runs inside the invoking local console or SSH terminal. It
   opens no listening socket.
 - The current product contains no browser terminal, HTTPS or WebSocket terminal
@@ -137,10 +146,11 @@ this frozen contract and no unexplained partner-attributable static residue.
 
 ## Release status
 
-Publication remains blocked until source, security, native AMD64 package
-lifecycles, isolated nftables qualification, documentation truth, signed-update
-verification, partner migration acceptance and the exact ten-asset inventory
-all pass on one immutable commit.
+Publication of the version-specific v4.04.0 candidate remains blocked until
+source, security, native AMD64 package lifecycles, isolated nftables
+qualification, documentation truth, signed-update verification, partner
+migration acceptance and the exact ten-asset inventory all pass on one
+immutable commit.
 
 No statement in this wiki is a regulatory certification, performance guarantee
 or support claim for an unlisted distribution or incomplete HA topology.

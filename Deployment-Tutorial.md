@@ -3,9 +3,10 @@
 > Status: Current
 > Documentation baseline: v4.03.3
 
-This tutorial describes the Linux-only v4.03.3 candidate contract. It does not
-assert that a tag or public Release exists. Use a version only after its exact
-Release inventory is public and the protected qualification is green.
+This tutorial describes the Linux-only v4.03.3 release contract and explicitly
+labelled version-specific v4.04.0 candidate changes. It does not assert that a
+version-specific v4.04.0 tag or public Release exists. Use a version only after
+its exact Release inventory is public and the protected qualification is green.
 
 Keep verified console or SSH recovery access before changing packages,
 firewall, SSH, HA or migration state.
@@ -148,6 +149,107 @@ continues. One mirror is never published alone. Invalid mirror configuration,
 caller cancellation, unsafe local state and publication errors remain fatal.
 The explicit or scheduled `update-feeds` path reports quorum loss as a failure
 after reapplying validated policy, so monitoring remains truthful.
+
+### Version-specific GeoIP and blocklist sources in v4.04.0
+
+The version-specific v4.04.0 candidate carries one deterministic GeoIP
+allocation snapshot inside the SysWarden CLI. It is generated from the
+CC0-1.0 [IPverse country-ip-blocks](https://github.com/ipverse/country-ip-blocks)
+repository, whose country files represent RIR allocation or delegation data.
+The generator validates the immutable source archive, its complete CC0 legal
+text, the JSON and plaintext forms of every address family, canonical public
+prefixes and deterministic accounting before embedding. Runtime validation
+then revalidates the complete snapshot structure and content identity.
+If a source allocation only partly overlaps special-use space, the generator
+removes the reserved portion and retains the exact canonical public remainder;
+it does not discard the whole public allocation.
+
+The reviewed source boundary is exact:
+
+- commit: `7443b1e07cae182ac864a2a4247ea4b641970dfe`;
+- commit timestamp: `2026-08-28T01:55:22Z`;
+- archive size: `1760020` bytes;
+- archive SHA-256:
+  `ab2de300d06fcf63cdaac7f3cb093d17a1d509b2a32455c731e18331506b28a8`;
+- CC0 license SHA-256:
+  `a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499`;
+- embedded snapshot ID: `ipverse-20260828T015522Z-07f1cb9cae15413e`;
+- embedded snapshot gzip SHA-256:
+  `d467540cef649539488dbeab76dbf808349d000a6fedfef7cdc66735e2339400`.
+
+The exact source URL, commit, timestamp, archive size, archive digest and
+license digest are part of the embedded snapshot metadata. Only an official
+SysWarden release whose signed manifest and package digest verify successfully
+authenticates the reviewed CLI and snapshot bytes. A local or otherwise
+unsigned build provides deterministic content binding and structural
+validation, not official release authenticity.
+
+Both `network.geo.blocked_countries` and strict
+`network.geo.allowed_countries` select prefixes directly from this embedded
+snapshot.
+
+Runtime operation performs no IPverse or other country-data request. It does
+not read or require `<country>.ipv4`, `<country>.ipv6`,
+`allowed_<country>.ipv4` or `allowed_<country>.ipv6` files in
+`/etc/syswarden/lists`, and existing country files cannot override the embedded
+selection.
+
+All 249 canonical ISO 3166 alpha-2 codes are valid configuration values. The
+pinned source has no allocation data for `bv`, `cc`, `cx`, `eh`, `gs`, `hm`,
+`pn`, `sh`, `sj`, `tf` and `um`; these remain valid codes with empty IPv4 and
+IPv6 contributions. It has IPv4 data but no IPv6 data for `cf`, `er`, `fk`,
+`kp`, `ms` and `yt`; that missing family is a valid empty contribution. Empty
+contributions add nothing to a deny selection.
+
+Strict allow policy is intentionally more restrictive. SysWarden merges the
+configured GeoIP and operator-provisioned ASN allow populations before any
+nftables mutation. If both merged IPv4 and IPv6 populations are empty, policy
+application is rejected before mutation. If exactly one merged family is empty,
+the empty set remains fail-closed and all non-whitelisted traffic for that
+family is denied. Qualify both address families and preserve verified recovery
+access before enabling strict allow mode.
+
+`eu` and `zz` are not supported country codes. Replace either legacy value with
+the explicit canonical ISO country codes required by the policy before upgrade,
+configuration validation or reload. SysWarden never expands `eu` into a mutable
+regional grouping and never treats `zz` as a country.
+
+`syswarden update-feeds` validates every configured country code against the
+embedded snapshot and reports its immutable snapshot identifier and selection
+counts. It performs no country-data network request. Outside LAN mode, the
+command separately refreshes configured external Data-Shield, custom and OSINT
+inputs, so one of those external paths can still fail independently.
+
+IP country data describes address allocation or assignment and is not an
+authoritative statement of where an address is currently used. Routing,
+transfers, anycast, VPNs and proxies can make allocation-based policy differ
+from physical location. The pinned source currently attributes
+`199.19.76.0/23` to both `nl` and `us`; either country selection therefore
+contains that prefix. Treat strict country allow mode as a lockout-sensitive
+allocation policy, not an identity control, and retain verified console or
+independent SSH recovery access.
+
+Source and license:
+[IPverse country-ip-blocks](https://github.com/ipverse/country-ip-blocks),
+CC0-1.0. Linux packages install the intact upstream legal text as
+`/usr/share/doc/syswarden/GEOIP-DATA-LICENSE.txt`, and the embedded snapshot
+binds the same license digest.
+
+Blocklist selection remains independent of GeoIP:
+
+- choices `1` and `2` select the standard and critical multi-origin Data-Shield
+  feeds. They require quorum and do not require a custom SHA-256 value; leave
+  all custom URL and hash fields empty;
+- choice `3` is the custom mode. Configure at least one absolute HTTPS URL and
+  pair every configured IPv4 or IPv6 URL with its exact SHA-256 digest;
+- choice `4` disables the Data-Shield, custom and OSINT blocklist
+  contributions.
+
+The embedded GeoIP snapshot does not supply ASN policy. Configured ASN deny and
+strict-allow selections remain operator-provisioned as described in the image
+procedure below. Unsigned single-origin RADB and Spamhaus data is not accepted
+as firewall authority; `update-feeds` reports that boundary and leaves any
+existing operator-provisioned ASN files unchanged.
 
 The historical public v4.02.8 binary predates the signed updater protocol. Its
 historical first hop to v4.03.2 must use a separately downloaded and
@@ -380,25 +482,30 @@ done
 If this block fails or leaves a pending directory, discard and rebuild the
 disposable image root.
 
-Every configured country and ASN requires one non-empty canonical IPv4 file
-and one non-empty canonical IPv6 file in `/etc/syswarden/lists`. For the example
-profile those names include `ru.ipv4`, `ru.ipv6`, `cn.ipv4`, `cn.ipv6`,
-`kp.ipv4`, `kp.ipv6`, `ir.ipv4`, `ir.ipv6`, plus one IPv4 and IPv6 pair named
-after each approved ASN. Replace the marker in the TOML before creating those
-filenames. Generate the
-CIDRs through an authenticated image-owner pipeline, verify an exact
-`SHA256SUMS` manifest, and publish only regular non-symlink files as root with
-mode `0640`. Each file contains one canonical IP or CIDR per line for the exact
-country or ASN and address family. Runtime validation rejects missing or empty
-files, mixed-family entries, default routes, IPv4 prefixes broader than `/24`,
-and IPv6 prefixes broader than `/64` before nftables policy publication. The
-general persistent-list grammar permits canonical private unicast ranges. For
-these country and ASN deny files, the authenticated image-owner pipeline must
-exclude private and other non-public ranges because they do not establish
-country or ASN ownership.
+The version-specific v4.04.0 CLI supplies the configured country selections
+from its embedded release-bound snapshot, including during image first boot.
+When delivered through an official signed release, the signed manifest and
+package digest authenticate the binary and its snapshot. A locally built or
+otherwise unsigned binary provides content binding and structural validation,
+not release authenticity. Do not stage country files in
+`/etc/syswarden/lists`.
 
-Direct GeoIP, RADB, or single-origin ASN downloads are not authenticated
-authority for deny policy. Existing verified files are preserved instead.
+Every configured ASN still requires one non-empty canonical IPv4 file and one
+non-empty canonical IPv6 file in `/etc/syswarden/lists`. For a blocked ASN, name
+the pair `<AS-number>.ipv4` and `<AS-number>.ipv6`. For a strict-allow ASN, use
+`allowed_<AS-number>.ipv4` and `allowed_<AS-number>.ipv6`. Replace the marker in
+the example TOML before creating the blocked-ASN filenames. Generate the CIDRs
+through an authenticated image-owner pipeline, verify an exact `SHA256SUMS`
+manifest, and publish only regular non-symlink files as root with mode `0640`.
+Each file contains one canonical IP or CIDR per line for the exact ASN and
+address family. Runtime validation rejects missing or empty files, mixed-family
+entries, default routes, IPv4 prefixes broader than `/24`, and IPv6 prefixes
+broader than `/64` before nftables policy publication. The authenticated
+image-owner pipeline must exclude private and other non-public ranges because
+they do not establish ASN ownership.
+
+Direct RADB or single-origin Spamhaus downloads are not authenticated authority
+for ASN policy. Existing verified operator-provisioned files remain unchanged.
 
 Publish the exact policy set as one exclusive transaction from a trusted root
 shell. The block refuses partial per-command elevation. Replace the invalid ASN
@@ -424,7 +531,6 @@ POLICY_DESTINATION="${IMAGE_ROOT}/etc/syswarden/lists"
 POLICY_STAGE="${IMAGE_ROOT}/etc/syswarden/.lists.pending-v1"
 # Copy this value from the authenticated image-owner policy inventory.
 EXPECTED_POLICY_MANIFEST_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
-COUNTRY_CODES=(ru cn kp ir)
 APPROVED_ASNS=(REPLACE_WITH_APPROVED_HIGH_RISK_ASN)
 
 [[ "${EXPECTED_POLICY_MANIFEST_SHA256}" =~ ^[0-9a-f]{64}$ ]]
@@ -432,10 +538,6 @@ printf '%s  %s\n' "${EXPECTED_POLICY_MANIFEST_SHA256}" \
   "${POLICY_SOURCE}/SHA256SUMS" | /usr/bin/sha256sum --check --strict -
 
 POLICY_FILES=()
-for COUNTRY_CODE in "${COUNTRY_CODES[@]}"; do
-  [[ "${COUNTRY_CODE}" =~ ^[a-z]{2}$ ]]
-  POLICY_FILES+=("${COUNTRY_CODE}.ipv4" "${COUNTRY_CODE}.ipv6")
-done
 for APPROVED_ASN in "${APPROVED_ASNS[@]}"; do
   [[ "${APPROVED_ASN}" =~ ^AS[1-9][0-9]{0,9}$ ]]
   ASN_NUMBER="${APPROVED_ASN#AS}"
@@ -811,7 +913,7 @@ remain available separately.
 | `uninstall` | Delete SysWarden services, rules, configuration, data and logs |
 | `unwhitelist` | Remove addresses or CIDRs from the whitelist |
 | `update` | Install an update verified by the signed manifest |
-| `update-feeds` | Download configured feeds and reapply firewall policy |
+| `update-feeds` | Validate embedded GeoIP, refresh external feeds and reapply policy |
 | `whitelist` | Add addresses or CIDRs to the persistent whitelist |
 | `whitelist-infra` | Detect and add local infrastructure addresses |
 

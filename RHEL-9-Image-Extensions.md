@@ -44,8 +44,10 @@ The minimum release boundary is:
 2. prepare all RPM dependencies inside the disposable image root;
 3. authenticate the public Release and verify the exact RPM SHA-256;
 4. invoke the extension only on a fresh, unmounted and canonical image root;
-5. publish image-owner configuration and policy lists as separate bounded
-   transactions;
+5. publish image-owner configuration and operator-provisioned ASN policy lists
+   as separate bounded transactions; the version-specific v4.04.0 candidate
+   embeds its exact IPverse CC0-1.0 RIR allocation snapshot and must not stage
+   country files;
 6. complete the normal SELinux relabel, package inventory, bootloader and image
    signing stages;
 7. boot a disposable target and validate services, configuration, firewall,

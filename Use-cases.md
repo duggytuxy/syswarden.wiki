@@ -238,8 +238,9 @@ inventory. Prepare every dependency in the image recipe before this step.
 Install and persistently enable the packaged Cronie `crond.service`; enable
 firewalld when testing the preferred RHEL `keep` profile. Do not start either
 service on the image builder. The [Deployment tutorial](Deployment-Tutorial)
-contains the complete dependency, configuration, country/ASN data and
-first-boot procedure.
+contains the complete dependency, configuration, operator-provisioned ASN data,
+first-boot procedure and version-specific v4.04.0 embedded IPverse CC0-1.0
+GeoIP boundary.
 
 ```console
 sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
@@ -257,9 +258,11 @@ endpoint or process signal runs during offline staging.
 **Limits:** this procedure does not create or sign an ISO and does not establish
 runtime readiness. The image must complete the normal `install` and `reload`
 convergence after boot. The reference profile pins `keep`, standard blocklist
-choice `1`, reviewed country and ASN deny inputs, disabled remote monitor
-allowlisting and disabled WireGuard. An already active firewalld frontend may be
-reconciled without a service transition, while nftables remains authoritative.
+choice `1`, reviewed allocation-based GeoIP country selections from the pinned
+IPverse CC0-1.0 snapshot and operator-provisioned ASN deny inputs, disabled
+remote monitor allowlisting and disabled WireGuard. An already active firewalld
+frontend may be reconciled without a service transition, while nftables remains
+authoritative.
 
 **Rollback:** discard and rebuild the disposable image root if the transaction
 journal reports a different artifact, altered payload, unknown state or an
