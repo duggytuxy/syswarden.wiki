@@ -800,8 +800,11 @@ no listening socket. SysWarden owns no listener or generated firewall permission
 on TCP 62027.
 
 The authenticated HA API uses TLS 1.3 and configurable TCP port 62026 by
-default. Every HA route requires the bearer token. An empty or whitespace-padded
-token prevents activation.
+default. Every HA route requires the bearer token. Configuration validation
+rejects an empty token or any token containing whitespace or control characters
+before reload mutation or service restart. The previously validated
+configuration and its running listener remain active until a valid candidate is
+successfully reloaded.
 
 ## 9. HA dialect and ownership
 
@@ -821,12 +824,47 @@ The ownership stores are intentionally separate:
 - ownership is never inferred from `GET /ha/sync`, provenance pagination or an
   effective union returned by a peer.
 
+In the version-specific v4.04.0 candidate, a successfully processed enriched
+DELETE returns `{"status":"ok","deleted":N}`. `deleted` is the number of exact
+provenance claims removed for the canonical IP, `source` and authenticated peer
+scope. It is not a count of distinct IP addresses and is not proof that
+nftables unblocked the address, because another owner or a historical static
+claim can keep it banned. A source or scope mismatch is a safe idempotent no-op
+with `deleted:0`.
+
 ## 10. Cluster migration fence
 
 The operator, not the integrator, supplies the complete member and external
 legacy-writer inventory. One trusted control host creates one canonical
 activation manifest and distributes the same protected file to every member and
 to the integrator:
+
+```json
+{
+  "schema_version": 1,
+  "membership_scope": "one_receiving_api_endpoint_per_syswarden_node",
+  "legacy_writer_ids": [
+    "bunkerweb-primary"
+  ],
+  "members": [
+    {
+      "address": "192.0.2.10",
+      "port": 62026
+    }
+  ]
+}
+```
+
+Replace the documentation address with each receiving member's canonical IP
+literal. The inventory must be an absolute canonical path to a regular,
+root-owned mode `0600` file no larger than 1 MiB under a protected directory
+chain. JSON is strict: no byte-order mark, duplicate or unknown keys, or
+trailing data. At least one unique address and port endpoint is required.
+Addresses cannot be CIDRs, zoned, bracketed or IPv4-mapped IPv6 values, and
+ports range from 1 through 65535. `legacy_writer_ids` is mandatory but may be
+empty. Non-empty IDs match `[a-z0-9][a-z0-9._-]{0,63}` and are unique.
+`--assert-complete` attests that the member and legacy-writer inventories are
+complete.
 
 ```console
 sudo syswarden ha-fence manifest create \
@@ -872,6 +910,35 @@ release from a partial view.
 
 Fence release requires the unchanged manifest and durable terminal closure
 evidence for every declared external writer:
+
+```json
+{
+  "schema_version": 1,
+  "epoch": "COPY_EXACT_EPOCH_FROM_MANIFEST",
+  "membership_sha256": "COPY_EXACT_MEMBERSHIP_SHA256_FROM_MANIFEST",
+  "legacy_writer_inventory_sha256": "COPY_EXACT_WRITER_SHA256_FROM_MANIFEST",
+  "legacy_retry_queue_drained": true,
+  "writers": [
+    {
+      "id": "bunkerweb-primary",
+      "disposition": "migrated_enriched_only",
+      "closure_generation": "REPLACE_WITH_DURABLE_GENERATION",
+      "closed_at": "REPLACE_WITH_CANONICAL_UTC_RFC3339",
+      "evidence_sha256": "REPLACE_WITH_LOWERCASE_EVIDENCE_SHA256"
+    }
+  ]
+}
+```
+
+Replace every placeholder with values bound to the unchanged manifest and
+durable closure evidence. The writer closure follows the same protected-file
+rules and must use the canonical indented layout shown with one final newline.
+Its writers exactly match the manifest writer IDs in canonical order; use an
+empty array when the manifest contains no writers. The retry queue flag is
+`true`. Terminal dispositions are `migrated_enriched_only`, `disabled`,
+`credential_revoked` or `network_quarantined`. The generation is 1 through 256
+non-space printable ASCII characters, the closure time is canonical whole-second
+UTC RFC3339, and the evidence digest is lowercase SHA-256.
 
 ```console
 sudo syswarden ha-fence release \

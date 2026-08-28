@@ -74,14 +74,17 @@ sudo syswarden config validate
 sudo syswarden reload
 ```
 
-Activation must fail when HA is disabled, the token is empty or
-whitespace-padded, or the peer list is empty or invalid.
+Configuration validation rejects HA when the token is empty, contains
+whitespace or control characters, or the peer list is empty or invalid. A
+rejected candidate never reaches reload mutation or service restart, so the
+previously validated configuration and its running listener remain active.
+Repair and validate the candidate before retrying the reload.
 
 ## TLS and authentication
 
 Every `/ha/sync`, `/ha/status` and `/ha/telemetry` request requires TLS 1.3 and
-`Authorization: Bearer`. An empty server token prevents the listener from
-starting.
+`Authorization: Bearer`. HA cannot be activated from a configuration with an
+empty or otherwise invalid bearer token.
 
 The persistent server identity is stored at:
 
@@ -158,6 +161,21 @@ Historical static entries and provenance ledger entries are distinct stores:
   entry;
 - deleting one peer never cascades into another peer.
 
+In the version-specific v4.04.0 candidate, a successfully processed enriched
+DELETE returns an exact removal count:
+
+```json
+{"status":"ok","deleted":1}
+```
+
+`deleted` counts provenance claims actually removed for the exact canonical IP,
+`source` and authenticated peer scope. It does not count distinct IP addresses
+and does not assert that an address was removed from nftables. Another source,
+peer or historical static claim can keep the effective ban active. A valid
+source or scope mismatch is an idempotent no-op and returns
+`{"status":"ok","deleted":0}`. Only a successful response carries this
+completed-removal meaning; an error requires reconciliation before retry.
+
 The BunkerWeb cleanup set comes only from its durable, peer-specific registry of
 addresses it previously submitted historically. It must never infer ownership
 from `GET /ha/sync`, provenance pagination, another peer or an effective union.
@@ -173,6 +191,37 @@ One trusted operator control host creates one strict, canonical manifest from a
 complete inventory. The manifest contains exact member endpoints, live TLS leaf
 fingerprints, external legacy-writer identifiers, one random epoch,
 `membership_sha256` and `legacy_writer_inventory_sha256`.
+
+Create the operator inventory with this schema. The documentation address is an
+example only and must be replaced with the canonical IP literal of the receiving
+HA endpoint:
+
+```json
+{
+  "schema_version": 1,
+  "membership_scope": "one_receiving_api_endpoint_per_syswarden_node",
+  "legacy_writer_ids": [
+    "bunkerweb-primary"
+  ],
+  "members": [
+    {
+      "address": "192.0.2.10",
+      "port": 62026
+    }
+  ]
+}
+```
+
+The inventory path must be absolute and canonical. The input must be a regular,
+root-owned mode `0600` file no larger than 1 MiB, reached through a protected
+directory chain. JSON must be UTF-8 without a byte-order mark, duplicate or
+unknown keys, or trailing data. `members` must contain at least one unique
+address and port endpoint. Each address is a canonical IP literal without a
+CIDR, zone, brackets or IPv4-mapped IPv6 form, and each port is from 1 through
+65535. `legacy_writer_ids` is mandatory and may be `[]`; every non-empty value
+must match `[a-z0-9][a-z0-9._-]{0,63}` and be unique. Manifest creation sorts
+members and writer IDs canonically. `--assert-complete` is the operator's
+explicit attestation that both inventories are complete.
 
 ```console
 sudo syswarden ha-fence manifest create \
@@ -253,6 +302,36 @@ must be logged.
 
 Release requires the unchanged activation manifest and durable terminal closure
 evidence for every external legacy writer:
+
+```json
+{
+  "schema_version": 1,
+  "epoch": "COPY_EXACT_EPOCH_FROM_MANIFEST",
+  "membership_sha256": "COPY_EXACT_MEMBERSHIP_SHA256_FROM_MANIFEST",
+  "legacy_writer_inventory_sha256": "COPY_EXACT_WRITER_SHA256_FROM_MANIFEST",
+  "legacy_retry_queue_drained": true,
+  "writers": [
+    {
+      "id": "bunkerweb-primary",
+      "disposition": "migrated_enriched_only",
+      "closure_generation": "REPLACE_WITH_DURABLE_GENERATION",
+      "closed_at": "REPLACE_WITH_CANONICAL_UTC_RFC3339",
+      "evidence_sha256": "REPLACE_WITH_LOWERCASE_EVIDENCE_SHA256"
+    }
+  ]
+}
+```
+
+Replace every placeholder with evidence bound to the unchanged manifest. The
+closure uses the same protected-file rules as the inventory and must match the
+canonical indented JSON layout shown, including one final newline. `writers`
+must have exactly the manifest writer IDs in canonical order. An empty manifest
+writer inventory therefore requires `"writers": []`. The retry queue flag must
+be `true`. Accepted terminal dispositions are `migrated_enriched_only`,
+`disabled`, `credential_revoked` and `network_quarantined`.
+`closure_generation` is 1 through 256 non-space printable ASCII characters,
+`closed_at` is canonical whole-second UTC RFC3339, and `evidence_sha256` is one
+lowercase SHA-256 digest of the durable closure evidence.
 
 ```console
 sudo syswarden ha-fence release \
