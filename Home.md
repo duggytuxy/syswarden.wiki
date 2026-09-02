@@ -1,7 +1,7 @@
 # SysWarden Wiki
 
 > Status: Current
-> Documentation baseline: v4.03.3
+> Documentation baseline: v4.04.2
 
 SysWarden is a Linux host firewall orchestrator and out-of-band security-log
 analysis toolkit. It combines authoritative nftables policy with bounded
@@ -9,15 +9,17 @@ firewalld or UFW compatibility, local threat-intelligence lists, WAAP log
 analysis, host telemetry, authenticated HA exchange and a native local terminal
 dashboard.
 
-v4.03.3 is the current stable public release. The version-specific v4.04.0
-Minor source candidate is documented only where it is explicitly labelled.
-This wiki does not authorize a version-specific v4.04.0 tag or public Release.
+v4.04.2 is the latest qualified, stable public release. Its
+[verified tag and exact public Release inventory](https://github.com/duggytuxy/syswarden/releases/tag/v4.04.2)
+are authoritative. The historical v4.03.3 readiness report and operational wiki
+pages remain reviewed baselines for their stated version-specific contracts.
 
 The historical public v4.03.2 release closed LOT 2, including the LOT 2A
 Linux-only surface reduction, LOT 2B three-package reproducibility and LOT 2S
-bounded security remediation. v4.03.3 carried that qualified boundary forward
-and addressed defects observed after publication. The version-specific v4.04.0
-candidate extends the source through separately qualified Minor lots.
+bounded security remediation. The historical v4.03.3 release carried that
+qualified boundary forward and addressed defects observed after publication.
+The version-specific v4.04.0 changes and the corrections required during
+protected release qualification are published in v4.04.2.
 
 ## Documentation map
 
@@ -45,7 +47,7 @@ candidate extends the source through separately qualified Minor lots.
 
 ## Supported release boundary
 
-The v4.03.3 contract targets three candidate Linux packages:
+The v4.04.2 public release contains three Linux packages:
 
 | Package family | Architectures | Package count |
 |---|---|---:|
@@ -61,7 +63,7 @@ Linux matrix.
 
 ## Product boundary
 
-- The candidate validates and commits one authoritative nftables ruleset. If
+- The release validates and commits one authoritative nftables ruleset. If
   exactly one supported firewalld or UFW frontend is already active, it may
   reconcile only bounded SysWarden-owned trusted-source and HA-port rules.
 - Native nftables host and CIDR mutations use complete interval-set start and
@@ -80,10 +82,10 @@ Linux matrix.
   manager. Package hooks running with no service-manager runtime defer `install`
   and `reload` instead of invoking host firewall or kernel tools.
 - `iptables` remains parseable for configuration compatibility but is not an
-  operational policy mode in v4.03.3. Operational firewall policy mutation
+  operational policy mode in v4.04.2. Operational firewall policy mutation
   paths reject this choice before changing persistent policy inputs or kernel
   firewall state. Automatic service migration is outside the qualified
-  candidate contract.
+  release contract.
 - WireGuard requires the explicit `nftables` backend. The bounded firewalld and
   UFW compatibility path does not open the WireGuard UDP port or forwarding
   rules. Active firewalld and UFW target-host execution remains outside the
@@ -95,14 +97,14 @@ Linux matrix.
   Offline staging is not runtime-readiness evidence.
 - A separate runtime-only Go and package-owned host-integration extension is a
   planned design boundary only. It has no shipped source or operator procedure
-  in v4.03.3.
+  in v4.04.2.
 - WAAP analyzes configured logs after the application writes them. SysWarden is
   not an inline HTTP proxy and does not sanitize request traffic.
 - The supported multi-origin OSINT path discards syntactically valid private,
   6to4 and other non-public or special-use entries before consensus and logs
   only a bounded origin-and-count warning. Malformed entries, insufficient
   post-filter sources and custom feed validation failures remain fatal.
-- In the version-specific v4.04.0 candidate, Geo deny and strict-allow
+- In v4.04.2, Geo deny and strict-allow
   selections come from one deterministic IPverse `country-ip-blocks` CC0-1.0
   RIR allocation snapshot embedded in the CLI. Only the official signed
   SysWarden release chain authenticates the reviewed snapshot bytes. Runtime
@@ -146,11 +148,8 @@ this frozen contract and no unexplained partner-attributable static residue.
 
 ## Release status
 
-Publication of the version-specific v4.04.0 candidate remains blocked until
-source, security, native AMD64 package lifecycles, isolated nftables
-qualification, documentation truth, signed-update verification, partner
-migration acceptance and the exact ten-asset inventory all pass on one
-immutable commit.
+The v4.04.2 release is public, stable, non-draft and non-prerelease. Use only
+its verified tag and exact ten-asset inventory.
 
 No statement in this wiki is a regulatory certification, performance guarantee
 or support claim for an unlisted distribution or incomplete HA topology.
