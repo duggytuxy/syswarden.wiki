@@ -1,7 +1,7 @@
 # Bounded Use Cases
 
 > Status: Current
-> Documentation baseline: v4.03.3
+> Documentation baseline: v4.04.3
 
 These scenarios are laboratory procedures, not protection or certification
 claims. Start with the recovery prerequisites in the
@@ -239,13 +239,13 @@ Install and persistently enable the packaged Cronie `crond.service`; enable
 firewalld when testing the preferred RHEL `keep` profile. Do not start either
 service on the image builder. The [Deployment tutorial](Deployment-Tutorial)
 contains the complete dependency, configuration, operator-provisioned ASN data,
-first-boot procedure and version-specific v4.04.0 embedded IPverse CC0-1.0
-GeoIP boundary.
+first-boot procedure and embedded IPverse CC0-1.0 GeoIP boundary introduced by
+the historical v4.04.0 change set and carried forward in v4.04.3.
 
 ```console
 sudo extensions/rhel-image/stage-syswarden-rhel-image.sh \
   --root /srv/image-root \
-  --rpm /srv/image-input/syswarden-4.03.3-1.x86_64.rpm \
+  --rpm /srv/image-input/syswarden-4.04.3-1.x86_64.rpm \
   --sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 ```
 
@@ -270,7 +270,7 @@ incomplete RPM transaction. Do not guess at an erase or upgrade rollback.
 
 ## 10. Qualify real WAAP and HA ban propagation
 
-**Boundary:** Two disposable Linux nftables VMs on the exact v4.03.3 candidate,
+**Boundary:** Two disposable Linux nftables VMs on the exact v4.04.3 release,
 one controlled application and one controlled external client. The client source
 must be a public address that is not administrative, local, whitelisted or an HA
 peer. Both nodes require independently verified console access and authenticated

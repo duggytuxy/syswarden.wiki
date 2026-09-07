@@ -1,12 +1,12 @@
 # Deployment Tutorial
 
 > Status: Current
-> Documentation baseline: v4.03.3
+> Documentation baseline: v4.04.3
 
-This tutorial describes the Linux-only v4.03.3 release contract and explicitly
-labelled version-specific v4.04.0 candidate changes. It does not assert that a
-version-specific v4.04.0 tag or public Release exists. Use a version only after
-its exact Release inventory is public and the protected qualification is green.
+This tutorial describes the Linux-only v4.04.3 release contract. The
+version-specific v4.04.0 change set was first published in v4.04.2 and is
+carried forward in v4.04.3. Use a version only after its exact Release inventory
+is public and the protected qualification is green.
 
 Keep verified console or SSH recovery access before changing packages,
 firewall, SSH, HA or migration state.
@@ -15,9 +15,9 @@ firewall, SSH, HA or migration state.
 
 | Distribution family | Architecture | Expected package |
 |---|---|---|
-| Debian or Ubuntu | amd64 | `syswarden_4.03.3_amd64.deb` |
-| Fedora or RHEL family | x86_64 | `syswarden-4.03.3-1.x86_64.rpm` |
-| Alpine | x86_64 | `syswarden_4.03.3_x86_64.apk` |
+| Debian or Ubuntu | amd64 | `syswarden_4.04.3_amd64.deb` |
+| Fedora or RHEL family | x86_64 | `syswarden-4.04.3-1.x86_64.rpm` |
+| Alpine | x86_64 | `syswarden_4.04.3_x86_64.apk` |
 
 The package workflow is configured to generate one DEB, one RPM and one APK
 package plus `SHA256SUMS.txt`. No current package, updater or qualification
@@ -45,11 +45,11 @@ recovery path.
 
 ## 3. Exact public release inventory
 
-A qualified v4.03.3 Release contains exactly these ten assets:
+A qualified v4.04.3 Release contains exactly these ten assets:
 
-1. `syswarden_4.03.3_amd64.deb`
-2. `syswarden-4.03.3-1.x86_64.rpm`
-3. `syswarden_4.03.3_x86_64.apk`
+1. `syswarden_4.04.3_amd64.deb`
+2. `syswarden-4.04.3-1.x86_64.rpm`
+3. `syswarden_4.04.3_x86_64.apk`
 4. `SHA256SUMS.txt`
 5. `RELEASE_SHA256SUMS.txt`
 6. `syswarden-release.tar.gz`
@@ -77,8 +77,8 @@ matching command:
 
 ```console
 sudo apt-get update
-sudo apt-get install -y ./syswarden_4.03.3_amd64.deb
-sudo dnf install -y ./syswarden-4.03.3-1.x86_64.rpm
+sudo apt-get install -y ./syswarden_4.04.3_amd64.deb
+sudo dnf install -y ./syswarden-4.04.3-1.x86_64.rpm
 ```
 
 The APT index refresh uses only the distribution repositories already
@@ -103,13 +103,13 @@ for service in crond cronie; do
 done
 sudo rc-update add cronie default
 sudo rc-service cronie start
-sudo apk add --allow-untrusted ./syswarden_4.03.3_x86_64.apk
+sudo apk add --allow-untrusted ./syswarden_4.04.3_x86_64.apk
 ```
 
 The automatic path requires committed `cronie` and `cronie-openrc`, an active
 Cronie service assigned only to the default runlevel, and an inactive BusyBox
 `crond` with no runlevel. apk-tools 3 can commit package payload after a failed
-pre-install script, so v4.03.3 does not return a failing fresh hook for an
+pre-install script, so v4.04.3 does not return a failing fresh hook for an
 unprepared scheduler. A fresh APK transaction without prepared Cronie remains
 payload-only and inactive: no SysWarden configuration, data, logs, runtime,
 cron, service, process or firewall policy is created, and the package is not
@@ -152,8 +152,10 @@ after reapplying validated policy, so monitoring remains truthful.
 
 ### Version-specific GeoIP and blocklist sources in v4.04.0
 
-The version-specific v4.04.0 candidate carries one deterministic GeoIP
-allocation snapshot inside the SysWarden CLI. It is generated from the
+The historical v4.04.0 change set was first published in the
+historical v4.04.2 release and is carried forward in v4.04.3. It embeds one
+deterministic GeoIP allocation snapshot inside the SysWarden CLI. It is
+generated from the
 CC0-1.0 [IPverse country-ip-blocks](https://github.com/ipverse/country-ip-blocks)
 repository, whose country files represent RIR allocation or delegation data.
 The generator validates the immutable source archive, its complete CC0 legal
@@ -269,7 +271,7 @@ package size and SHA-256 immediately before installation.
 
 The [RHEL 9+ image extensions](RHEL-9-Image-Extensions) page records the exact
 availability boundary. Only the offline RPM staging extension described below
-exists in v4.03.3.
+exists in v4.04.3.
 
 The repository includes a separate, opt-in image-builder extension for an
 extracted, fresh and unmounted RHEL-family 9 or newer root. It is not called by
@@ -282,7 +284,7 @@ required scheduler. The image root must be disposable and unmounted:
 ```bash
 set -euo pipefail
 IMAGE_ROOT=/srv/image-root
-CANDIDATE_RPM=/srv/image-input/syswarden-4.03.3-1.x86_64.rpm
+CANDIDATE_RPM=/srv/image-input/syswarden-4.04.3-1.x86_64.rpm
 # Copy this value from the independently authenticated package inventory.
 EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
 
@@ -320,7 +322,7 @@ Verify the exact candidate RPM and invoke the extension from the source tree:
 ```bash
 set -euo pipefail
 IMAGE_ROOT=/srv/image-root
-CANDIDATE_RPM=/srv/image-input/syswarden-4.03.3-1.x86_64.rpm
+CANDIDATE_RPM=/srv/image-input/syswarden-4.04.3-1.x86_64.rpm
 # Copy this value from the independently authenticated package inventory.
 EXPECTED_RPM_SHA256=REPLACE_WITH_64_LOWERCASE_HEX_CHARACTERS
 
@@ -482,8 +484,10 @@ done
 If this block fails or leaves a pending directory, discard and rebuild the
 disposable image root.
 
-The version-specific v4.04.0 CLI supplies the configured country selections
-from its embedded release-bound snapshot, including during image first boot.
+The historical v4.04.0 change set was first published in the
+historical v4.04.2 release and is carried forward in v4.04.3. It supplies the
+configured country selections from its embedded release-bound snapshot,
+including during image first boot.
 When delivered through an official signed release, the signed manifest and
 package digest authenticate the binary and its snapshot. A locally built or
 otherwise unsigned binary provides content binding and structural validation,
@@ -680,7 +684,7 @@ including SSH/HA port separation while WireGuard is enabled.
   and refuses any active or enabled firewalld, UFW, iptables-services or
   netfilter-persistent frontend;
 - `iptables` remains parseable for configuration compatibility, but operational
-  firewall policy mutation paths reject it in v4.03.3 before changing
+  firewall policy mutation paths reject it in v4.04.3 before changing
   persistent policy inputs or kernel firewall state.
 
 Operational policy mutation requires an active, unambiguous supported service
@@ -691,7 +695,7 @@ The packaged candidate always validates and commits the authoritative
 SysWarden nftables policy. If exactly one supported firewalld or UFW frontend is
 already active, SysWarden may reconcile only bounded owned compatibility rules.
 Installed but inactive frontends are not activated. Automatic service migration
-is outside the qualified v4.03.3 contract. Prepare and verify any required
+is outside the qualified v4.04.3 contract. Prepare and verify any required
 service change through an independent recovery procedure before selecting
 `nftables`, then run `syswarden reload` from a verified recovery session.
 
@@ -824,10 +828,12 @@ The ownership stores are intentionally separate:
 - ownership is never inferred from `GET /ha/sync`, provenance pagination or an
   effective union returned by a peer.
 
-In the version-specific v4.04.0 candidate, a successfully processed enriched
-DELETE returns `{"status":"ok","deleted":N}`. `deleted` is the number of exact
-provenance claims removed for the canonical IP, `source` and authenticated peer
-scope. It is not a count of distinct IP addresses and is not proof that
+The enriched DELETE contract introduced by the historical v4.04.0 change set
+was first published in the historical v4.04.2 release and is carried forward in
+v4.04.3. After successful processing, it returns
+`{"status":"ok","deleted":N}`. `deleted` is the number of exact provenance claims
+removed for the canonical IP, `source` and authenticated peer scope. It is not
+a count of distinct IP addresses and is not proof that
 nftables unblocked the address, because another owner or a historical static
 claim can keep it banned. A source or scope mismatch is a safe idempotent no-op
 with `deleted:0`.

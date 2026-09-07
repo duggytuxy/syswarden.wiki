@@ -161,8 +161,10 @@ Historical static entries and provenance ledger entries are distinct stores:
   entry;
 - deleting one peer never cascades into another peer.
 
-In the version-specific v4.04.0 candidate, a successfully processed enriched
-DELETE returns an exact removal count:
+The enriched DELETE contract introduced by the historical v4.04.0 change set
+was first published in the historical v4.04.2 release and is carried forward in
+the version-specific v4.04.3 release. It returns an exact removal count after
+successful processing:
 
 ```json
 {"status":"ok","deleted":1}

@@ -1,22 +1,22 @@
 # RHEL 9+ Image Extensions
 
 > Status: Current
-> Documentation baseline: v4.03.3
+> Documentation baseline: v4.04.3
 
 This page distinguishes the RHEL-family 9+ image extension that exists in the
-v4.03.3 source from a separate runtime-only packaging extension that is still
+v4.04.3 source from a separate runtime-only packaging extension that is still
 planned. Do not infer availability from a design boundary.
 
 ## Availability
 
-| Extension | v4.03.3 status | Source | Qualified boundary |
+| Extension | v4.04.3 status | Source | Qualified boundary |
 |---|---|---|---|
 | Offline RPM image staging | Available | `extensions/rhel-image` | Fresh, extracted and unmounted RHEL-family 9+ image root |
 | Runtime-only Go with package-owned host integration | Not implemented | No source path yet | No installation or release claim |
 
 The offline RPM staging extension is the only currently available RHEL 9+
 image extension. The runtime-only, package-owned system-integration extension
-is not available in v4.03.3. The second row records an accepted future design
+is not available in v4.04.3. The second row records an accepted future design
 boundary, not an operator procedure.
 
 ## Available offline RPM image staging
@@ -45,9 +45,10 @@ The minimum release boundary is:
 3. authenticate the public Release and verify the exact RPM SHA-256;
 4. invoke the extension only on a fresh, unmounted and canonical image root;
 5. publish image-owner configuration and operator-provisioned ASN policy lists
-   as separate bounded transactions; the version-specific v4.04.0 candidate
-   embeds its exact IPverse CC0-1.0 RIR allocation snapshot and must not stage
-   country files;
+   as separate bounded transactions; the historical v4.04.0 change set was
+   first published in the historical v4.04.2 release and is carried forward in
+   v4.04.3. It embeds its exact IPverse CC0-1.0 RIR allocation snapshot and must
+   not stage country files;
 6. complete the normal SELinux relabel, package inventory, bootloader and image
    signing stages;
 7. boot a disposable target and validate services, configuration, firewall,
@@ -60,7 +61,7 @@ qualification remain image-builder responsibilities.
 ## Planned runtime-only package integration
 
 The planned extension has no shipped source, package selector or supported
-operator command in v4.03.3. Its accepted design constraints are:
+operator command in v4.04.3. Its accepted design constraints are:
 
 The future extension must keep the Go binaries runtime-only while the RPM owns
 firewall and systemd configuration.
