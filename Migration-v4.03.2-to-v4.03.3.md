@@ -3,18 +3,15 @@
 > Status: Version-specific
 > Documentation baseline: v4.03.3
 
-This runbook covers the supported AMD64 Linux package transition from the
-published v4.03.2 release to the v4.03.3 Patch candidate. Operators must use it
-only after the qualified ten-asset v4.03.3 Release is public. It also defines
-the separate release-owner qualification performed after the candidate is
-merged and before tagging. This page does not authorize a tag or public Release.
+This runbook covers the supported AMD64 Linux package transition from the published v4.03.2 release to the published v4.03.3 Patch release.
+It also preserves the separate release-owner qualification procedure that was
+performed after the candidate was merged and before it was tagged. Operators
+must use only the qualified ten-asset public Release.
 
-The Ubuntu 26.04 installation through a deterministic local TLS fixture on
-supported OSINT source paths is a pending manual release-owner gate. It binds
-the exact merged source commit, Package workflow run, artifact identity and
-package digest, and blocks tagging if absent or mismatched. This evidence is
-separate from protected CI. This page records the required procedure and
-acceptance evidence; it does not claim that the gate has passed.
+The v4.03.3 qualification included an Ubuntu 26.04 installation through deterministic local TLS fixtures on supported OSINT source paths.
+That release-owner evidence bound the exact merged source commit, Package
+workflow run, artifact identity and package digest before tagging. It was
+separate from protected CI.
 
 ## 1. Safety boundary
 
@@ -209,9 +206,7 @@ sudo rc-service syswarden-core status
 Run only the systemd or OpenRC pair matching the host. The systemd status must
 be `inactive`; OpenRC must report the service stopped. Do not flush the four
 sets merely to make the upgrade appear clean. When the connectivity bootstrap
-in section 5.1 is not required, the following release gate applies: The
-candidate reload must demonstrate that it can inspect the old state, preserve
-only unambiguous valid dynamic bans and discard ambiguous legacy intervals.
+in section 5.1 is not required, the following release gate applies: The v4.03.3 reload must demonstrate that it can inspect the old state, preserve only unambiguous valid dynamic bans and discard ambiguous legacy intervals.
 When that bootstrap is required, the sealed before-state is the detection
 evidence and the post-upgrade checks must prove that the affected family is
 clean across both layers.
@@ -438,14 +433,14 @@ Then perform the [real WAAP and HA propagation case](Use-cases#10-qualify-real-w
 on disposable nodes. A unit test or `syswarden check` result is supporting
 evidence only and does not replace privileged kernel inspection.
 
-## 8. Pending Ubuntu 26.04 OSINT installation gate
+## 8. Recorded Ubuntu 26.04 OSINT installation gate
 
-The release owner must perform a fresh Ubuntu 26.04 DEB installation while a
-deterministic local TLS fixture serves one supported multi-origin OSINT source
+The v4.03.3 release owner performed a fresh Ubuntu 26.04 DEB installation while a
+deterministic local TLS fixture served one supported multi-origin OSINT source
 path containing a syntactically valid 6to4 entry under `2002::/16`. This manual
-host gate is not executed or implied by the protected container checks. It must
-bind the exact source SHA, workflow artifact identity and package SHA-256.
-Required evidence is:
+host gate was not executed or implied by the protected container checks. It
+bound the exact source SHA, workflow artifact identity and package SHA-256.
+The acceptance evidence required:
 
 - the package transaction reaches the configured state with no `iF` package;
 - the warning contains only the normalized origin and discarded-entry count;
@@ -453,10 +448,9 @@ Required evidence is:
 - malformed input and an insufficient post-filter source still fail closed;
 - both native SysWarden services pass their normal health checks.
 
-This gate is pending until manual release-owner evidence bound to the exact
-merged commit, workflow run, artifact identity and package digest is sealed. Do
-not infer a pass from protected CI, a PR-head artifact, the source fix, unit
-tests or this runbook.
+This gate completed before the v4.03.3 tag and public Release. Protected CI, a
+PR-head artifact, the source fix, unit tests or this runbook alone would not
+have established that result.
 
 ## 9. Rollback boundary
 
@@ -472,7 +466,7 @@ commands and automation, enabled integrations and every other ban producer kept
 inactive. Do not reactivate v4.03.2 until an operator has accepted that known
 defect and established a separate mitigation.
 
-If a full snapshot is unavailable, use immediate candidate recovery instead of
+If a full snapshot is unavailable, use immediate v4.03.3 recovery instead of
 installing the old package over a live host.
 
 ## 10. Immediate recovery
@@ -483,8 +477,8 @@ If installation, configuration or reload fails:
 2. stop `syswarden-core.service` and all external ban producers;
 3. preserve the package output, journal, four-set text and JSON, configuration,
    package status and `/var/lib/syswarden` before making another change;
-4. confirm that the installed CLI prints v4.03.3 before using candidate repair;
-5. rerun configuration validation and candidate reload;
+4. confirm that the installed CLI prints v4.03.3 before using v4.03.3 repair;
+5. rerun configuration validation and v4.03.3 reload;
 6. on Debian or Ubuntu, rerun package configuration only after the original
    failure is understood.
 
@@ -544,10 +538,10 @@ or simultaneous removal barriers fail closed for manual recovery.
 - [ ] On Alpine, the committed active Cronie prerequisite passed before the
       v4.03.2 to v4.03.3 upgrade configuration hooks.
 - [ ] Exact v4.03.3 version, architecture and package-manager state verified.
-- [ ] No ambiguous legacy interval preserved after candidate reload.
+- [ ] No ambiguous legacy interval preserved after v4.03.3 reload.
 - [ ] Configuration validation, install, reload and audit completed.
 - [ ] Native services active and package manager reports a clean state.
 - [ ] Real WAAP mutation and authenticated HA propagation verified on disposable
       nodes, followed by mandatory snapshot restoration.
 - [ ] Rollback remains blocked while any v4.03.2 ban producer could run.
-- [ ] Ubuntu 26.04 OSINT gate remains pending until its exact manual evidence exists.
+- [ ] Published v4.03.3 qualification evidence includes the Ubuntu 26.04 OSINT gate.
