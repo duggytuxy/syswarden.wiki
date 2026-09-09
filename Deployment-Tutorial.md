@@ -714,6 +714,37 @@ UFW compatibility path does not open the WireGuard UDP port or forwarding
 rules. Active firewalld and UFW target-host execution remains outside the
 qualified evidence.
 
+### Recover exact historical WireGuard state
+
+An upgrade can encounter an unmarked `inet syswarden_wg` table created by an
+older SysWarden generation. Reload and uninstall remain fail-closed when the
+table cannot be proven against the current ownership manifest. Do not delete
+the table or shared forwarding rules manually.
+
+Keep verified console access, stop and disable the historical WireGuard
+service, and confirm that its interface is absent. Then generate a read-only,
+secret-redacted recovery plan:
+
+```console
+sudo syswarden recover-wireguard
+```
+
+The command accepts only the exact historical pre-v3.75.7 `wg0` generation or
+the exact historical v3.75.7 through historical v4.03.0 `wg-syswarden`
+generation. It refuses unknown tables,
+changed configuration, active services, present interfaces, duplicate rules
+and ambiguous ownership. Review the JSON plan and its SHA-256 digest. Apply
+only that exact plan with the digest printed by the dry run:
+
+```console
+sudo syswarden recover-wireguard --apply --plan-sha256 <exact-sha256>
+```
+
+The apply phase reattests the host state immediately before the bounded
+nftables transaction and verifies that the historical state is absent. If any
+evidence changes, generate and review a new plan. Run `syswarden reload` only
+after recovery succeeds.
+
 Use `syswarden config migrate` for the structured migration path. Preview it
 with `--dry-run` before publishing any file. `syswarden config migrate --dry-run`
 performs zero source or destination writes, including when a previous migration
@@ -980,6 +1011,7 @@ remain available separately.
 | `manual` | Display the built-in operator reference |
 | `migrate-config` | Run the compatible configuration migration entry point |
 | `reload` | Reapply policy and normally restart the core |
+| `recover-wireguard` | Inspect and explicitly recover exact historical WireGuard nftables state |
 | `revoke-ssh` | Remove an address from the SSH exception registry |
 | `tui` | Launch the native local terminal dashboard |
 | `unblock` | Remove addresses or CIDRs from the blocklist |
