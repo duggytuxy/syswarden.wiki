@@ -4,6 +4,11 @@
 > Documentation baseline: v4.03.2
 > Published at: 2026-08-25T14:15:49Z
 
+**Historical route:** This page is retained for the exact Debian and package
+versions in its title. It is not a general path to current source. Do not
+replace package versions, expected hashes or migration checks with newer
+values without a separately reviewed migration plan.
+
 This runbook covers the one-time migration of an existing Debian 13 host from
 the historical public SysWarden v4.02.8 package to v4.03.2.
 The historical v4.02.8 binary predates the signed updater protocol. The first

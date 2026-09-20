@@ -265,7 +265,7 @@ Use the dedicated
 for the Debian 13 backup, provenance, acceptance and rollback sequence.
 Use the separate
 [version-specific v4.03.2 to v4.03.3 migration runbook](Migration-v4.03.2-to-v4.03.3) for the
-four dynamic nftables set diagnosis, legacy interval removal, pending Ubuntu
+four dynamic nftables set diagnosis, legacy interval removal, the recorded Ubuntu
 26.04 OSINT installation gate and restricted rollback boundary.
 After a qualified signed-protocol release is installed, `syswarden update`
 verifies the canonical manifest, detached Ed25519 signature, platform identity,
@@ -720,6 +720,11 @@ qualified evidence.
 
 ### Recover exact historical WireGuard state
 
+**Availability:** The following is a version-specific v4.10.0 source procedure.
+The public stable CLI does not provide `recover-wireguard`. Do not run these
+commands on that release or infer availability from this page's stable
+baseline. The candidate implementation remains subject to qualification.
+
 An upgrade can encounter an unmarked `inet syswarden_wg` table created by an
 older SysWarden generation. Reload and uninstall remain fail-closed when the
 table cannot be proven against the current ownership manifest. Do not delete
@@ -997,7 +1002,10 @@ contract.
 ## 11. Command inventory
 
 The table lists product commands only. Cobra help and shell-completion utilities
-remain available separately.
+remain available separately. Unmarked rows belong to the stable baseline.
+Rows marked "source candidate only" belong to the version-specific v4.10.0
+source at commit `8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7`; they are absent
+from the stable release and are not a release qualification claim.
 
 | Command | Purpose |
 |---|---|
@@ -1015,8 +1023,9 @@ remain available separately.
 | `manual` | Display the built-in operator reference |
 | `migrate-config` | Run the compatible configuration migration entry point |
 | `reload` | Reapply policy and normally restart the core |
-| `recover-wireguard` | Inspect and explicitly recover exact historical WireGuard nftables state |
+| `recover-wireguard` | Source candidate only: inspect and explicitly recover exact historical WireGuard nftables state |
 | `revoke-ssh` | Remove an address from the SSH exception registry |
+| `runtime-unblock` | Source candidate only: remove local runtime claims through the authenticated core; persistent blocklists and independent HA claims remain effective |
 | `tui` | Launch the native local terminal dashboard |
 | `unblock` | Remove addresses or CIDRs from the blocklist |
 | `uninstall` | Delete SysWarden services, rules, configuration, data and logs |

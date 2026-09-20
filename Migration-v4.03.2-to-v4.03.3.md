@@ -3,6 +3,12 @@
 > Status: Version-specific
 > Documentation baseline: v4.03.3
 
+**Historical route:** This page is retained for the exact versions in its title.
+The latest public release has advanced, so the updater guard in section 6 now
+stops by design. Do not remove it or use this runbook as a generic route to a
+newer release. The exact-version manual recovery path and snapshot requirements
+remain separate from a newly reviewed upgrade plan.
+
 This runbook covers the supported AMD64 Linux package transition from the published v4.03.2 release to the published v4.03.3 Patch release.
 It also preserves the separate release-owner qualification procedure that was
 performed after the candidate was merged and before it was tagged. Operators

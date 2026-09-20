@@ -37,7 +37,7 @@ telemetry classification, uninstall safety and package provenance corrections.
   recovery boundary.
 - Version-specific runbook: [v4.03.2 to v4.03.3 migration](Migration-v4.03.2-to-v4.03.3)
   covers the four dynamic nftables
-  sets, legacy interval handling, pending Ubuntu 26.04 installation gate and
+  sets, legacy interval handling, the recorded Ubuntu 26.04 installation gate and
   the restricted rollback boundary.
 - [RHEL 9+ image extensions](RHEL-9-Image-Extensions) distinguishes the
   available offline staging extension from the planned runtime-only package
@@ -50,6 +50,15 @@ telemetry classification, uninstall safety and package provenance corrections.
   authoritative implementation.
 - [Public Releases](https://github.com/duggytuxy/syswarden/releases) are the
   only supported source for release packages.
+
+The two migration runbooks are retained for their exact historical versions.
+They are not a general upgrade path to current source. In particular, the
+historical updater step targeting v4.03.3 now refuses the newer latest release
+by design. Preserve that version guard.
+
+The version-specific v4.10.0 candidate has additional source features whose
+qualification is still in progress. The source-build page and explicitly
+marked candidate notes below do not change the stable release boundary.
 
 ## Supported release boundary
 

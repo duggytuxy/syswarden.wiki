@@ -8,6 +8,14 @@ fence. It does not claim that any plugin release has completed its external
 end-to-end matrix. Use only a partner version whose release notes explicitly
 name compatibility with this frozen contract.
 
+This page preserves the historical partner contract and its explicitly stated
+later additions. The version-specific v4.10.0 candidate introduces a separate
+HA v2 runtime with mutual TLS and additional writer and recovery requirements.
+This page does not qualify that successor or define a mixed-version cluster
+migration. For candidate laboratory work, review the
+[HA v2 operator prerequisites](https://github.com/duggytuxy/syswarden/blob/8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7/docs/technical/HA_V2_OPERATOR_PREREQUISITES.md)
+and [native qualification plan](https://github.com/duggytuxy/syswarden/blob/8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7/docs/technical/HA_V2_NATIVE_QUALIFICATION.md).
+
 ## Integration boundary
 
 The BunkerWeb scheduler can use SysWarden's authenticated HA API to:

@@ -7,6 +7,14 @@ This page distinguishes the RHEL-family 9+ image extension that exists in the
 v4.04.3 source from a separate runtime-only packaging extension that is still
 planned. Do not infer availability from a design boundary.
 
+**Source update:** The version-specific v4.10.0 candidate now implements the
+second profile in `extensions/rhel-package-owned`. It remains unqualified.
+The availability table below describes the stable release only. Candidate
+builders must use the
+[exact source profile reference](https://github.com/duggytuxy/syswarden/blob/8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7/extensions/rhel-package-owned/README.md)
+and [source-build procedure](Build-and-Install-from-Source), not substitute the
+new RPM into the stable image-staging procedure.
+
 ## Availability
 
 | Extension | v4.04.3 status | Source | Qualified boundary |
@@ -34,7 +42,7 @@ retryable.
 
 Use the complete [optional RHEL-compatible image staging procedure](Deployment-Tutorial#5-optional-rhel-compatible-image-staging).
 The repository
-[extension reference](https://github.com/duggytuxy/syswarden/blob/main/extensions/rhel-image/README.md)
+[extension reference](https://github.com/duggytuxy/syswarden/blob/381c1f8d91459a9b20605629c725900abd81dee8/extensions/rhel-image/README.md)
 defines the exact path, RPM database, interruption-recovery and adversarial
 test contracts.
 

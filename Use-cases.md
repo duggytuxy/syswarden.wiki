@@ -7,9 +7,15 @@ These scenarios are laboratory procedures, not protection or certification
 claims. Start with the recovery prerequisites in the
 [deployment tutorial](Deployment-Tutorial). Use Linux hosts matching one of the
 three candidate packages and retain verified console access.
+Here, "candidate" denotes the verified stable package selected for a specific
+laboratory test; it does not authorize using an unqualified source build.
 For a version-specific v4.03.2 upgrade, follow the
 [version-specific v4.03.3 migration runbook](Migration-v4.03.2-to-v4.03.3)
 before running any mutating case below.
+
+These examples retain the stable release's ownership and cleanup semantics.
+The version-specific v4.10.0 source candidate adds runtime claim removal and
+HA v2; do not mix those candidate semantics into the stable procedures below.
 
 ## 1. Observe one web log in WAAP audit mode
 
@@ -362,7 +368,7 @@ interval returns to its pre-test state.
 
 ## 11. Deferred scenarios
 
-The following are not deployable claims for this candidate:
+The following are not established by these laboratory examples:
 
 - any package missing native lifecycle evidence for its exact Linux family and
   architecture;
