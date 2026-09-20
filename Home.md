@@ -25,6 +25,10 @@ telemetry classification, uninstall safety and package provenance corrections.
 
 ## Documentation map
 
+- [Build and install from source](Build-and-Install-from-Source) covers the
+  version-specific candidate builder, pinned tools, exact source revision, local package
+  verification, installation and snapshot recovery. Source builds remain
+  separate from qualified public releases.
 - [Deployment tutorial](Deployment-Tutorial) covers the supported package
   matrix, exact release inventory, verified installation, optional image
   staging, configuration, upgrade safety and command inventory.

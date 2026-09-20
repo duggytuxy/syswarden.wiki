@@ -8,6 +8,10 @@ version-specific v4.04.0 change set was first published in v4.04.2 and is
 carried forward in v4.04.3. Use a version only after its exact Release inventory
 is public and the protected qualification is green.
 
+For local testing of newer source, use the separate
+[build and install from source procedure](Build-and-Install-from-Source).
+Its version-specific candidate instructions do not change this stable release baseline.
+
 Keep verified console or SSH recovery access before changing packages,
 firewall, SSH, HA or migration state.
 
