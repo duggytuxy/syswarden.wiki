@@ -25,7 +25,7 @@ telemetry classification, uninstall safety and package provenance corrections.
 
 ## Documentation map
 
-- [Build and install from source](Build-and-Install-from-Source) covers the
+- [Build and install from source](https://github.com/duggytuxy/syswarden/wiki/Build-and-Install-from-Source) covers the
   version-specific candidate builder, pinned tools, exact source revision, local package
   verification, installation and snapshot recovery. Source builds remain
   separate from qualified public releases.

@@ -68,6 +68,10 @@ signature must all verify before publication or installation.
 
 ## 4. Verify and install one package
 
+For packages built from the latest source, follow
+[Build and Install from Source](https://github.com/duggytuxy/syswarden/wiki/Build-and-Install-from-Source).
+The steps below use the qualified stable release.
+
 Download exactly one package matching the host and `SHA256SUMS.txt` from the
 same Release. Verify the selected package before invoking its package manager:
 
