@@ -6,7 +6,10 @@
 This tutorial describes the Linux-only v4.04.3 release contract. The
 version-specific v4.04.0 change set was first published in v4.04.2 and is
 carried forward in v4.04.3. Use a version only after its exact Release inventory
-is public and the protected qualification is green.
+is public and the protected qualification is green for this historical
+v4.04.3 contract. The [new IVV/IVVQ strategy](Release-Assurance-IVV-and-IVVQ)
+defines future assurance by release track; it does not alter this baseline's
+package inventory or recorded acceptance requirements.
 
 For local testing of newer source, use the separate
 [build and install from source procedure](Build-and-Install-from-Source).
@@ -727,7 +730,8 @@ qualified evidence.
 **Availability:** The following is a version-specific v4.10.0 source procedure.
 The public stable CLI does not provide `recover-wireguard`. Do not run these
 commands on that release or infer availability from this page's stable
-baseline. The candidate implementation remains subject to qualification.
+baseline. The candidate implementation remains subject to release validation
+under the [IVV/IVVQ strategy](Release-Assurance-IVV-and-IVVQ).
 
 An upgrade can encounter an unmarked `inet syswarden_wg` table created by an
 older SysWarden generation. Reload and uninstall remain fail-closed when the

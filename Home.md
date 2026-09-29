@@ -25,6 +25,10 @@ telemetry classification, uninstall safety and package provenance corrections.
 
 ## Documentation map
 
+- [Release assurance: IVV and IVVQ](Release-Assurance-IVV-and-IVVQ) explains
+  intermediate `Patch`, `Minor` and `Major` validation, full `Upgrade`
+  qualification, evidence continuity and the implementation status.
+
 - [Build and install from source](https://github.com/duggytuxy/syswarden/wiki/Build-and-Install-from-Source) covers the
   version-specific candidate builder, pinned tools, exact source revision, local package
   verification, installation and snapshot recovery. Source builds remain
@@ -57,8 +61,12 @@ historical updater step targeting v4.03.3 now refuses the newer latest release
 by design. Preserve that version guard.
 
 The version-specific v4.10.0 candidate has additional source features whose
-qualification is still in progress. The source-build page and explicitly
-marked candidate notes below do not change the stable release boundary.
+release validation is still in progress. Under the strategy approved on
+29 September 2026, this `Major` transition follows IVV (Integration,
+Verification and Validation). Version-specific planning for v5.00.0 follows
+the `Upgrade` IVVQ track, adding Qualification. The source-build page and explicitly marked
+candidate notes below do not change the stable release boundary. The
+[assurance policy](Release-Assurance-IVV-and-IVVQ) is not a passing verdict.
 
 ## Supported release boundary
 

@@ -8,7 +8,10 @@ v4.04.3 source from a separate runtime-only packaging extension that is still
 planned. Do not infer availability from a design boundary.
 
 **Source update:** The version-specific v4.10.0 candidate now implements the
-second profile in `extensions/rhel-package-owned`. It remains unqualified.
+second profile in `extensions/rhel-package-owned`. It has not been accepted
+as a public release. Its release validation follows the
+[IVV/IVVQ strategy](Release-Assurance-IVV-and-IVVQ); a passing profile alone
+does not establish acceptance of the whole candidate.
 The availability table below describes the stable release only. Candidate
 builders must use the
 [exact source profile reference](https://github.com/duggytuxy/syswarden/blob/8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7/extensions/rhel-package-owned/README.md)

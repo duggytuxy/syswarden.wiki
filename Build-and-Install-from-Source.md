@@ -6,8 +6,13 @@
 Build the latest fetched `main` with `build_packages.sh`, then install one
 locally generated package on a test host. This procedure was reviewed against
 commit `8fc22a6bae4adfcf62d80e90da6387f2aa6db1c7` on 2026-09-20.
-The v4.10.0 candidate is still undergoing qualification. A successful local
-build does not make its revision a qualified public release.
+The v4.10.0 candidate is still undergoing release validation. Under the
+[strategy approved on 29 September 2026](Release-Assurance-IVV-and-IVVQ),
+intermediate `Patch`, `Minor` and `Major` releases require IVV (Integration,
+Verification and Validation); `Upgrade` generations require full IVVQ, adding
+Qualification. A successful local build does not make its revision an accepted
+public release. This terminology update does not revalidate or change the
+source revision and commands reviewed below.
 
 For stable packages, use the [deployment tutorial](Deployment-Tutorial) and
 [public releases](https://github.com/duggytuxy/syswarden/releases).
