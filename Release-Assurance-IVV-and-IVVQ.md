@@ -79,12 +79,12 @@ checks or acceptance have passed. v4.10.0 remains a source candidate at this
 update; the [stable deployment tutorial](Deployment-Tutorial) retains its
 version-specific v4.04.3 boundary.
 
-[PR273](https://github.com/duggytuxy/syswarden/pull/273) introduces the
-classification foundation. At this update, it is under review. The separate
-intermediate acceptance and publication path remains pending, and the
+[PR273](https://github.com/duggytuxy/syswarden/pull/273) was reviewed and merged
+on 29 September 2026 at commit `048a690e`. It provides the classification
+foundation. The separate intermediate acceptance and publication path remains pending, and the
 existing publisher gates are still enforced. Documentation, a successful
 build or a signature alone cannot authorize publication.
 
-The [dated policy source](https://github.com/duggytuxy/syswarden/blob/6b2608dd104a2f992874f7cdd2268fda1001cc4f/docs/maintainers/RELEASE_VALIDATION_POLICY.md) is the detailed reference. Preserve the
+The [dated policy source](https://github.com/duggytuxy/syswarden/blob/048a690e989dc731f757494ba6ca62d4ab730b4d/docs/maintainers/RELEASE_VALIDATION_POLICY.md) is the detailed reference. Preserve the
 policy revision used for each release decision. Existing frozen qualification
 contracts and historical verdicts remain unchanged.
